@@ -130,13 +130,18 @@ def test_vbc_decision_rule_and_classifiers(tmp_path: Path):
     def mock_transport(messages, model, temperature):
         prompt = messages[-1]["content"]
         if "VBC STEP 1" in prompt:
-            return '{"scheme_id": "authority_citation", "rationale": "Cites Dr. Meyer"}'
+            return (
+                '{"primary_scheme": "authority_citation", '
+                '"secondary_scheme": "popular_consensus", '
+                '"author_stance": "asserting", '
+                '"rationale": "Cites Dr. Meyer"}'
+            )
         if "VBC STEP 2" in prompt:
             if "quantum chemist" in prompt:
-                return '{"verifications": [{"question_id": "q_1_1", "state": "Violated", "evidence": "Quantum chemist, not virologist"}, {"question_id": "q_1_2", "state": "Violated", "evidence": "Contradicted by trials"}]}'
+                return '{"verifications": [{"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Violated", "evidence": "Quantum chemist, not virologist"}, {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Violated", "evidence": "Contradicted by trials"}]}'
             if "clinical immunology" in prompt:
-                return '{"verifications": [{"question_id": "q_1_1", "state": "Satisfied", "evidence": "Immunologist"}, {"question_id": "q_1_2", "state": "Satisfied", "evidence": "Replicated meta-analysis"}]}'
-            return '{"verifications": [{"question_id": "q_1_1", "state": "Not Mentioned", "evidence": "No background"}, {"question_id": "q_1_2", "state": "Not Mentioned", "evidence": "No context"}]}'
+                return '{"verifications": [{"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Satisfied", "evidence": "Immunologist"}, {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": "Replicated meta-analysis"}]}'
+            return '{"verifications": [{"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Not Mentioned", "evidence": "No background"}, {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Not Mentioned", "evidence": "No context"}]}'
         return '{"predicted_label": "Appeal to Authority", "reasoning": "Cites authority", "explanation": "Cites authority"}'
 
     llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
@@ -351,9 +356,14 @@ def test_vbc_candidate_classes_filtering_and_no_abstention_with_context(tmp_path
         prompt = messages[-1]["content"]
         seen_prompts.append(prompt)
         if "VBC STEP 1" in prompt:
-            return '{"scheme_id": "naturalness_appeal", "rationale": "Appeals to nature"}'
+            return (
+                '{"primary_scheme": "naturalness_appeal", '
+                '"secondary_scheme": "tradition_appeal", '
+                '"author_stance": "asserting", '
+                '"rationale": "Appeals to nature"}'
+            )
         if "VBC STEP 2" in prompt:
-            return '{"verifications": [{"question_id": "q_9_1", "state": "Not Mentioned", "evidence": "No warrant provided"}, {"question_id": "q_9_2", "state": "Satisfied", "evidence": "Ok"}]}'
+            return '{"verifications": [{"scheme_id": "naturalness_appeal", "question_id": "q_9_1", "state": "Not Mentioned", "evidence": "No warrant provided"}, {"scheme_id": "naturalness_appeal", "question_id": "q_9_2", "state": "Satisfied", "evidence": "Ok"}]}'
         return '{"predicted_label": "Valid"}'
 
     llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
@@ -592,6 +602,108 @@ def test_decide_from_verifications_v2_priority_and_edges():
         "authority_citation",
         None,
     )
+
+
+def test_classify_vbc_v2_collision_stance_and_ablated(tmp_path: Path):
+    """Verify VBC v2 resolves 2-scheme collisions in <=2 calls, respects rebutting stance, and updates VBC_Ablated."""
+    call_log = []
+
+    def mock_transport(messages, model, temperature):
+        prompt = messages[-1]["content"]
+        call_log.append(prompt)
+        if "VBC STEP 1" in prompt:
+            if "rebuttal_case" in prompt:
+                return (
+                    '{"primary_scheme": "sample_generalization", '
+                    '"secondary_scheme": "consequence_chain", '
+                    '"author_stance": "rebutting_or_quoting", '
+                    '"rationale": "Speaker is quoting someone else."}'
+                )
+            if "unknown_schemes_case" in prompt:
+                return (
+                    '{"primary_scheme": "bogus_scheme", '
+                    '"secondary_scheme": "another_bogus", '
+                    '"author_stance": "asserting", '
+                    '"rationale": "Garbled scheme names."}'
+                )
+            return (
+                '{"primary_scheme": "sample_generalization", '
+                '"secondary_scheme": "consequence_chain", '
+                '"author_stance": "asserting", '
+                '"rationale": "Blends sample and slope."}'
+            )
+        if "VBC STEP 2" in prompt:
+            return json.dumps(
+                {
+                    "verifications": [
+                        {"scheme_id": "sample_generalization", "question_id": "q_4_1", "state": "Satisfied", "evidence": "Sample confirmed"},
+                        {"scheme_id": "sample_generalization", "question_id": "q_4_2", "state": "Satisfied", "evidence": "No cherry-picking"},
+                        {"scheme_id": "consequence_chain", "question_id": "q_5_1", "state": "Violated", "evidence": "No causal link for chain"},
+                        {"scheme_id": "consequence_chain", "question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
+                    ]
+                }
+            )
+        return '{"predicted_label": "Slippery Slope", "explanation": "Speculative chain."}'
+
+    llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
+
+    # 1. Secondary scheme collision resolved in 2 LLM calls
+    collision_item = {
+        "id": "col_1",
+        "argument": "Three stores closed, so soon the whole city economy will collapse.",
+        "context": "Three stores closed due to lease expiration; city GDP grew 3%.",
+    }
+    res_col = classify_vbc(collision_item, llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
+    assert len(call_log) == 2
+    assert res_col["primary_scheme"] == "sample_generalization"
+    assert res_col["secondary_scheme"] == "consequence_chain"
+    assert res_col["author_stance"] == "asserting"
+    assert res_col["detected_scheme"] == "consequence_chain"
+    assert res_col["violated_question_id"] == "q_5_1"
+    assert res_col["predicted_fine_label"] == "Slippery Slope"
+    assert res_col["predicted_label"] == "Slippery Slope"
+
+    # 2. Rebutting / quoting stance returns Valid with detected_scheme == p1
+    call_log.clear()
+    rebut_item = {
+        "id": "reb_1",
+        "argument": "rebuttal_case: You claim one store closing collapses the economy, which makes no sense.",
+        "context": "Reply thread.",
+    }
+    res_reb = classify_vbc(rebut_item, llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
+    assert len(call_log) <= 2
+    assert res_reb["author_stance"] == "rebutting_or_quoting"
+    assert res_reb["predicted_fine_label"] == "Valid"
+    assert res_reb["predicted_label"] == "Valid"
+    assert res_reb["violated_question_id"] is None
+    assert res_reb["detected_scheme"] == "sample_generalization"
+
+    # 3. Unrecognized Step 1 schemes do not crash and skip Step 2
+    call_log.clear()
+    bogus_item = {
+        "id": "bog_1",
+        "argument": "unknown_schemes_case statement.",
+        "context": "Some context.",
+    }
+    res_bog = classify_vbc(bogus_item, llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
+    assert len(call_log) == 1
+    assert res_bog["predicted_fine_label"] == "Valid"
+    assert res_bog["predicted_label"] == "Valid"
+    assert res_bog["verifications"] == []
+
+    # 4. VBC_Ablated passes both schemes and author_stance into Step 3 ablated prompt
+    call_log.clear()
+    abl_llm = LLMClient(cache_path=str(tmp_path / "cache_ablated.db"), transport=mock_transport)
+    res_abl = classify_vbc_ablated(collision_item, abl_llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
+    assert len(call_log) == 2
+    assert "sample_generalization" in call_log[1]
+    assert "consequence_chain" in call_log[1]
+    assert "asserting" in call_log[1]
+    assert res_abl["primary_scheme"] == "sample_generalization"
+    assert res_abl["secondary_scheme"] == "consequence_chain"
+    assert res_abl["author_stance"] == "asserting"
+    assert res_abl["predicted_label"] == "Slippery Slope"
+
 
 
 

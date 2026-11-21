@@ -258,39 +258,47 @@ def classify_vbc(
     candidate_classes: tuple[str, ...] = FALLACY_CLASSES,
 ) -> dict:
     """Proposed 3-Step Verify-Before-Classify (VBC) pipeline."""
-    scheme_id, step1_rationale = run_vbc_step1(item, llm, candidate_classes=candidate_classes)
-    if scheme_id == "none":
-        return {
-            "instance_id": item["id"],
-            "model_name": "VBC",
-            "predicted_fine_label": "Valid",
-            "predicted_label": "Valid",
-            "detected_scheme": "none",
-            "verifications": [],
-            "violated_question_id": None,
-            "explanation": f"No target scheme detected ({step1_rationale}).",
-        }
+    step1 = run_vbc_step1(item, llm, candidate_classes=candidate_classes)
+    p1 = step1["primary_scheme"]
+    p2 = step1["secondary_scheme"]
+    candidate_schemes = step1["candidate_schemes"]
+    stance = step1["author_stance"]
 
     has_context = bool(item.get("context", "").strip())
-    verifications = run_vbc_step2(item, scheme_id, llm)
-    fine_label, violated_q = decide_from_verifications(
-        scheme_id, verifications, allow_abstention=not has_context
+    verifications = run_vbc_step2(item, candidate_schemes, llm) if candidate_schemes else []
+    fine_label, triggered_scheme, violated_q = decide_from_verifications(
+        candidate_schemes,
+        verifications,
+        allow_abstention=not has_context,
+        author_stance=stance,
+    )
+    detected_scheme = triggered_scheme or (
+        p1 if p1 != "none" else (candidate_schemes[0] if candidate_schemes else "none")
     )
 
-    if violated_q:
+    if stance == "rebutting_or_quoting":
+        explanation = (
+            f"Author stance is 'rebutting_or_quoting' (scheme '{detected_scheme}' not asserted by speaker)."
+        )
+    elif violated_q:
         failed_ev = next((v["evidence"] for v in verifications if v["question_id"] == violated_q), "")
-        explanation = f"Scheme '{scheme_id}' violated {violated_q}: {failed_ev}"
+        explanation = f"Scheme '{detected_scheme}' violated {violated_q}: {failed_ev}"
     elif fine_label == "Valid":
-        explanation = f"Scheme '{scheme_id}' verified: all critical questions satisfied."
+        explanation = f"Scheme '{detected_scheme}' verified: critical warrant satisfied."
     else:
-        explanation = f"Scheme '{scheme_id}' detected, but context does not mention required verification facts."
+        explanation = (
+            f"Scheme '{detected_scheme}' detected, but context does not mention required verification facts."
+        )
 
     return {
         "instance_id": item["id"],
         "model_name": "VBC",
         "predicted_fine_label": fine_label,
         "predicted_label": to_coarse_label(fine_label),
-        "detected_scheme": scheme_id,
+        "detected_scheme": detected_scheme,
+        "primary_scheme": p1,
+        "secondary_scheme": p2,
+        "author_stance": stance,
         "verifications": verifications,
         "violated_question_id": violated_q,
         "explanation": explanation,
@@ -303,27 +311,42 @@ def classify_vbc_ablated(
     candidate_classes: tuple[str, ...] = FALLACY_CLASSES,
 ) -> dict:
     """Experiment 4 Ablation (VBC-NoStep2): Runs Step 1 scheme detection, skips Step 2 verification questions."""
-    scheme_id, step1_rationale = run_vbc_step1(item, llm, candidate_classes=candidate_classes)
-    if scheme_id == "none":
+    step1 = run_vbc_step1(item, llm, candidate_classes=candidate_classes)
+    p1 = step1["primary_scheme"]
+    p2 = step1["secondary_scheme"]
+    candidate_schemes = step1["candidate_schemes"]
+    stance = step1["author_stance"]
+    detected_scheme = p1 if p1 != "none" else (candidate_schemes[0] if candidate_schemes else "none")
+
+    if not candidate_schemes:
         return {
             "instance_id": item["id"],
             "model_name": "VBC_Ablated",
             "predicted_fine_label": "Valid",
             "predicted_label": "Valid",
             "detected_scheme": "none",
+            "primary_scheme": p1,
+            "secondary_scheme": p2,
+            "author_stance": stance,
             "verifications": [],
             "violated_question_id": None,
-            "explanation": f"No target scheme detected ({step1_rationale}).",
+            "explanation": f"No valid scheme detected ({step1['rationale']}).",
         }
 
+    schemes_summary = "\n".join(
+        f"- {role}: {s_id} ({SCHEME_DESCRIPTIONS.get(s_id, '')})"
+        for role, s_id in (("Primary Scheme", p1), ("Secondary Scheme", p2))
+        if s_id != "none"
+    )
     labels_str = ", ".join(f'"{c}"' for c in candidate_classes) + ', or "Valid"'
     system_prompt = (
-        "You are an expert in informal logic. Given the argument, its context, and the detected "
-        "reasoning scheme, classify the argument. Respond strictly in JSON."
+        "You are an expert in informal logic. Given the argument, its context, the detected "
+        "reasoning schemes, and author stance, classify the argument. Respond strictly in JSON."
     )
     user_prompt = (
         f"[VBC ABLATED STEP 3: DIRECT CLASSIFICATION FROM SCHEME]\n"
-        f"Detected Reasoning Scheme: {scheme_id} ({SCHEME_DESCRIPTIONS.get(scheme_id, '')})\n"
+        f"Detected Reasoning Schemes:\n{schemes_summary}\n"
+        f"Author Stance: {stance}\n"
         f"Classify the argument into one of: {labels_str}.\n\n"
         f"{_format_input(item)}\n\n"
         f'Return JSON: {{"predicted_label": "<label>", "explanation": "<1-sentence reason>"}}'
@@ -336,7 +359,10 @@ def classify_vbc_ablated(
         "model_name": "VBC_Ablated",
         "predicted_fine_label": fine_label,
         "predicted_label": to_coarse_label(fine_label),
-        "detected_scheme": scheme_id,
+        "detected_scheme": detected_scheme,
+        "primary_scheme": p1,
+        "secondary_scheme": p2,
+        "author_stance": stance,
         "verifications": [],
         "violated_question_id": None,
         "explanation": str(resp.get("explanation", "")),
