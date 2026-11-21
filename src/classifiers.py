@@ -21,38 +21,61 @@ def _format_input(item: dict) -> str:
     return f"Argument:\n{arg}\n\nContext:\n{ctx_display}"
 
 
+_QUESTION_TO_SCHEME: dict[str, str] = {
+    q_id: s_id for s_id, questions in SCHEME_QUESTIONS.items() for q_id, _ in questions
+}
+
+
 def decide_from_verifications(
-    scheme_id: str,
+    candidate_schemes: list[str] | str,
     verifications: list[dict],
     allow_abstention: bool = True,
-) -> tuple[str, str | None]:
-    """Formal Step 3 decision rule over the Step 2 verification states.
+    author_stance: str = "asserting",
+) -> tuple[str, str | None, str | None]:
+    """Formal Step 3 decision rule over author stance and Step 2 verification states.
 
-    Returns (predicted_fine_label, violated_question_id).
-    - Any question 'Violated' -> corresponding fallacy class + that question's ID
-    - All questions 'Satisfied' -> 'Valid'
-    - When allow_abstention is True (bare argument with no context): 'Not Enough Context'
-    - When allow_abstention is False (context is provided):
-      * If primary warrant question (q_1) is 'Satisfied' and no question is 'Violated' -> 'Valid'
-      * If primary warrant question (q_1) is not 'Satisfied' ('Not Mentioned') ->
-        corresponding fallacy class + q_1's ID (unwarranted inferential leap)
+    Returns (predicted_fine_label, triggered_scheme_id, violated_question_id).
     """
-    if scheme_id == "none" or scheme_id not in SCHEME_TO_FALLACY:
-        return "Valid", None
+    if author_stance == "rebutting_or_quoting":
+        return "Valid", None, None
 
+    raw_schemes = [candidate_schemes] if isinstance(candidate_schemes, str) else list(candidate_schemes)
+    schemes = [s for s in raw_schemes if s != "none" and s in SCHEME_TO_FALLACY]
+    if not schemes:
+        return "Valid", None, None
+
+    p1 = schemes[0]
+    p2 = schemes[1] if len(schemes) > 1 else None
+
+    by_scheme: dict[str, list[dict]] = {}
     for v in verifications:
-        if v["state"] == "Violated":
-            return SCHEME_TO_FALLACY[scheme_id], v["question_id"]
+        s_id = v.get("scheme_id") or _QUESTION_TO_SCHEME.get(str(v.get("question_id", "")))
+        if s_id:
+            by_scheme.setdefault(s_id, []).append(v)
 
-    if verifications and all(v["state"] == "Satisfied" for v in verifications):
-        return "Valid", None
+    v_p1 = by_scheme.get(p1, [])
+    v_p2 = by_scheme.get(p2, []) if p2 else []
 
-    if not allow_abstention and verifications:
-        if verifications[0]["state"] == "Satisfied":
-            return "Valid", None
-        return SCHEME_TO_FALLACY[scheme_id], verifications[0]["question_id"]
+    for scheme, v_list in ((p1, v_p1), (p2, v_p2)):
+        if not scheme:
+            continue
+        for v in v_list:
+            if v.get("state") == "Violated":
+                return SCHEME_TO_FALLACY[scheme], scheme, v.get("question_id")
 
-    return "Not Enough Context", None
+    if (
+        v_p1
+        and all(v.get("state") == "Satisfied" for v in v_p1)
+        and (not v_p2 or all(v.get("state") == "Satisfied" for v in v_p2))
+    ):
+        return "Valid", p1, None
+
+    if not allow_abstention and v_p1:
+        if v_p1[0].get("state") == "Satisfied":
+            return "Valid", p1, None
+        return SCHEME_TO_FALLACY[p1], p1, v_p1[0].get("question_id")
+
+    return "Not Enough Context", p1, None
 
 
 def classify_zero_shot(

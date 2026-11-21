@@ -121,7 +121,11 @@ def test_vbc_decision_rule_and_classifiers(tmp_path: Path):
         {"question_id": "q_1_1", "state": "Not Mentioned", "evidence": ""},
         {"question_id": "q_1_2", "state": "Violated", "evidence": "Conflict of interest"},
     ]
-    assert decide_from_verifications("authority_citation", verifs) == ("Appeal to Authority", "q_1_2")
+    assert decide_from_verifications("authority_citation", verifs) == (
+        "Appeal to Authority",
+        "authority_citation",
+        "q_1_2",
+    )
 
     def mock_transport(messages, model, temperature):
         prompt = messages[-1]["content"]
@@ -501,6 +505,94 @@ def test_vbc_step2_joint_verification_and_alignment(tmp_path: Path):
     assert res[2]["state"] == "Violated"
     assert res[3]["state"] == "Not Mentioned"
     assert res[3]["evidence"] == ""
+
+
+def test_decide_from_verifications_v2_priority_and_edges():
+    """Verify stance gating, p1->p2 violation priority, all-satisfied, warrant rule, and empty guards."""
+    # 1. Stance check overrides Violated verifications
+    violated_p1 = [
+        {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Violated", "evidence": "Unverified"},
+        {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": "Ok"},
+    ]
+    assert decide_from_verifications(
+        ["authority_citation", "popular_consensus"],
+        violated_p1,
+        allow_abstention=False,
+        author_stance="rebutting_or_quoting",
+    ) == ("Valid", None, None)
+
+    # 2. p1 Satisfied + p2 Violated -> triggers p2 fallacy and question_id
+    p1_ok_p2_bad = [
+        {"scheme_id": "sample_generalization", "question_id": "q_4_1", "state": "Satisfied", "evidence": "Ok"},
+        {"scheme_id": "sample_generalization", "question_id": "q_4_2", "state": "Satisfied", "evidence": "Ok"},
+        {"scheme_id": "consequence_chain", "question_id": "q_5_1", "state": "Violated", "evidence": "Speculative"},
+        {"scheme_id": "consequence_chain", "question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
+    ]
+    assert decide_from_verifications(
+        ["sample_generalization", "consequence_chain"],
+        p1_ok_p2_bad,
+        allow_abstention=False,
+    ) == ("Slippery Slope", "consequence_chain", "q_5_1")
+
+    # 3. All Satisfied across p1 and p2 -> ("Valid", p1, None)
+    all_ok = [
+        {"scheme_id": "sample_generalization", "question_id": "q_4_1", "state": "Satisfied", "evidence": "Ok"},
+        {"scheme_id": "sample_generalization", "question_id": "q_4_2", "state": "Satisfied", "evidence": "Ok"},
+        {"scheme_id": "consequence_chain", "question_id": "q_5_1", "state": "Satisfied", "evidence": "Ok"},
+        {"scheme_id": "consequence_chain", "question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
+    ]
+    assert decide_from_verifications(
+        ["sample_generalization", "consequence_chain"],
+        all_ok,
+        allow_abstention=True,
+    ) == ("Valid", "sample_generalization", None)
+
+    # 4. Context-present warrant rule: V_{p1}[0] == Satisfied -> ("Valid", p1, None) even with Not Mentioned in p2
+    p1_warrant_ok = [
+        {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Satisfied", "evidence": "Verified expert"},
+        {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Not Mentioned", "evidence": ""},
+        {"scheme_id": "causal_claim", "question_id": "q_6_1", "state": "Not Mentioned", "evidence": ""},
+        {"scheme_id": "causal_claim", "question_id": "q_6_2", "state": "Not Mentioned", "evidence": ""},
+    ]
+    assert decide_from_verifications(
+        ["authority_citation", "causal_claim"],
+        p1_warrant_ok,
+        allow_abstention=False,
+    ) == ("Valid", "authority_citation", None)
+
+    # 5. Context-present warrant rule: V_{p1}[0] != Satisfied -> (phi(p1), p1, V_{p1}[0]["question_id"])
+    p1_warrant_missing = [
+        {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Not Mentioned", "evidence": ""},
+        {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": ""},
+    ]
+    assert decide_from_verifications(
+        ["authority_citation"],
+        p1_warrant_missing,
+        allow_abstention=False,
+    ) == ("Appeal to Authority", "authority_citation", "q_1_1")
+
+    # 6. Bare-claim abstention when not all questions are Satisfied
+    p1_ok_p2_unmentioned = [
+        {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Satisfied", "evidence": ""},
+        {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": ""},
+        {"scheme_id": "causal_claim", "question_id": "q_6_1", "state": "Not Mentioned", "evidence": ""},
+        {"scheme_id": "causal_claim", "question_id": "q_6_2", "state": "Not Mentioned", "evidence": ""},
+    ]
+    assert decide_from_verifications(
+        ["authority_citation", "causal_claim"],
+        p1_ok_p2_unmentioned,
+        allow_abstention=True,
+    ) == ("Not Enough Context", "authority_citation", None)
+
+    # 7. Empty candidate_schemes / empty verifications guard (no IndexError)
+    assert decide_from_verifications([], [], allow_abstention=False) == ("Valid", None, None)
+    assert decide_from_verifications(["none"], [], allow_abstention=False) == ("Valid", None, None)
+    assert decide_from_verifications(["authority_citation"], [], allow_abstention=False) == (
+        "Not Enough Context",
+        "authority_citation",
+        None,
+    )
+
 
 
 
