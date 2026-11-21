@@ -172,44 +172,60 @@ def run_vbc_step1(
     }
 
 
-def run_vbc_step2(item: dict, scheme_id: str, llm: LLMClient) -> list[dict]:
-    """VBC Step 2: Check the scheme's critical verification questions against the context."""
-    questions = SCHEME_QUESTIONS.get(scheme_id, [])
-    if not questions:
+def run_vbc_step2(item: dict, scheme_ids: list[str] | str, llm: LLMClient) -> list[dict]:
+    """VBC Step 2: Check candidate schemes' critical verification questions in one joint call."""
+    raw_ids = [scheme_ids] if isinstance(scheme_ids, str) else list(scheme_ids)
+    valid_schemes = list(dict.fromkeys(s_id for s_id in raw_ids if s_id in SCHEME_QUESTIONS))
+    if not valid_schemes:
         return []
 
-    q_lines = "\n".join(f'- {q_id}: "{q_text}"' for q_id, q_text in questions)
+    scheme_blocks: list[str] = []
+    for s_id in valid_schemes:
+        desc = SCHEME_DESCRIPTIONS.get(s_id, "")
+        q_lines = "\n".join(f'  - {q_id}: "{q_text}"' for q_id, q_text in SCHEME_QUESTIONS[s_id])
+        scheme_blocks.append(f'Scheme "{s_id}" ({desc}):\n{q_lines}')
+    questions_block = "\n\n".join(scheme_blocks)
+
     system_prompt = (
         "You are a careful argument-and-context verifier. Evaluate each critical question "
         "against the provided Argument and Context. Respond strictly in JSON."
     )
     user_prompt = (
         f"[VBC STEP 2: CRITICAL QUESTION VERIFICATION]\n"
-        f"Reasoning Scheme: {scheme_id}\n"
+        f"Candidate Reasoning Schemes: {', '.join(valid_schemes)}\n"
         f"Evaluate each verification question below using ONLY these three states:\n"
-        f'- "Satisfied": Concrete evidence in the Context confirms that the critical requirement holds and justifies the speaker\'s inference (or the speaker is merely expressing a balanced observation without making an unwarranted inferential leap).\n'
-        f'- "Violated": Either (a) the Context contradicts the requirement, OR (b) the speaker asserts a conclusion using this reasoning scheme without concrete substantiating warrant in the provided Context (e.g., an unverified authority, bandwagon assertion, false dichotomy, hasty generalization, speculative chain, appeal to nature/tradition as self-justifying, or dismissing an issue because worse problems exist).\n'
-        f'- "Not Mentioned": Use ONLY when NO external context is provided ("[No additional context provided]") and the bare statement alone cannot be evaluated without missing external facts.\n\n'
-        f"Verification Questions:\n{q_lines}\n\n"
+        f'- "Satisfied": Concrete evidence in the Context confirms the requirement holds, OR the speaker '
+        f"does not actually commit an unwarranted inference under this scheme (e.g., the scheme does not apply "
+        f"to the speaker's actual claim, or the speaker is making a valid observation).\n"
+        f'- "Violated": The speaker asserts a conclusion using this reasoning scheme AND either (a) the Context '
+        f"contradicts the requirement, OR (b) the Context provides no substantiating warrant for the speaker's "
+        f"inferential leap.\n"
+        f'- "Not Mentioned": Use ONLY when no external context is provided ("[No additional context provided]").\n\n'
+        f"Verification Questions:\n{questions_block}\n\n"
         f"{_format_input(item)}\n\n"
-        f'Return JSON: {{"verifications": [{{"question_id": "<q_id>", "state": "Satisfied|Violated|Not Mentioned", "evidence": "<brief quote or reason>"}}]}}'
+        f'Return JSON: {{"verifications": [{{"scheme_id": "<scheme_id>", "question_id": "<q_id>", '
+        f'"state": "Satisfied|Violated|Not Mentioned", "evidence": "<brief quote or reason>"}}]}}'
     )
 
     resp = llm.complete_json(system_prompt, user_prompt)
     raw_verifs = resp.get("verifications", [])
+    if not isinstance(raw_verifs, list):
+        raw_verifs = []
     by_id = {str(v.get("question_id", "")): v for v in raw_verifs if isinstance(v, dict)}
 
     results: list[dict] = []
-    for q_id, q_text in questions:
-        matched = by_id.get(q_id, {})
-        results.append(
-            {
-                "question_id": q_id,
-                "question_text": q_text,
-                "state": normalize_verification_state(matched.get("state", "Not Mentioned")),
-                "evidence": str(matched.get("evidence", "")),
-            }
-        )
+    for s_id in valid_schemes:
+        for q_id, q_text in SCHEME_QUESTIONS[s_id]:
+            matched = by_id.get(q_id, {})
+            results.append(
+                {
+                    "scheme_id": s_id,
+                    "question_id": q_id,
+                    "question_text": q_text,
+                    "state": normalize_verification_state(matched.get("state", "Not Mentioned")),
+                    "evidence": str(matched.get("evidence", "")),
+                }
+            )
     return results
 
 

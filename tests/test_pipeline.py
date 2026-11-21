@@ -19,6 +19,7 @@ from src.classifiers import (
     classify_zero_shot,
     decide_from_verifications,
     run_vbc_step1,
+    run_vbc_step2,
 )
 from src.evaluate import compute_css, compute_fpr, compute_macro_f1
 from src.llm_client import LLMClient, extract_json_object
@@ -457,5 +458,49 @@ def test_vbc_step1_top2_routing_stance_and_deduplication(tmp_path: Path):
     assert res_excl["secondary_scheme"] == "naturalness_appeal"
     assert res_excl["candidate_schemes"] == ["naturalness_appeal"]
     assert res_excl["author_stance"] == "asserting"
+
+
+def test_vbc_step2_joint_verification_and_alignment(tmp_path: Path):
+    """Verify Step 2 evaluates 2 schemes in 1 call, aligns out-of-order output, and handles empty schemes."""
+    calls = []
+
+    def mock_transport(messages, model, temperature):
+        calls.append(messages[-1]["content"])
+        # Return out-of-order items, omit scheme_id, and omit q_5_2 to test alignment & fallback
+        return json.dumps(
+            {
+                "verifications": [
+                    {"question_id": "q_5_1", "state": "Violated", "evidence": "Speculative leap"},
+                    {"question_id": "q_4_2", "state": "Satisfied", "evidence": "Multiple sources cited"},
+                    {"question_id": "q_4_1", "state": "Satisfied", "evidence": "Survey data given"},
+                ]
+            }
+        )
+
+    llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
+    item = {"id": "x1", "argument": "Arg", "context": "Ctx"}
+
+    # Empty / 'none' schemes make zero LLM calls
+    assert run_vbc_step2(item, [], llm) == []
+    assert run_vbc_step2(item, ["none"], llm) == []
+    assert len(calls) == 0
+
+    # Joint 2-scheme verification makes 1 LLM call and orders Q_{p1} then Q_{p2}
+    res = run_vbc_step2(item, ["sample_generalization", "consequence_chain"], llm)
+    assert len(calls) == 1
+    assert "sample_generalization" in calls[0]
+    assert "consequence_chain" in calls[0]
+    assert [v["question_id"] for v in res] == ["q_4_1", "q_4_2", "q_5_1", "q_5_2"]
+    assert [v["scheme_id"] for v in res] == [
+        "sample_generalization",
+        "sample_generalization",
+        "consequence_chain",
+        "consequence_chain",
+    ]
+    assert res[0]["state"] == "Satisfied"
+    assert res[2]["state"] == "Violated"
+    assert res[3]["state"] == "Not Mentioned"
+    assert res[3]["evidence"] == ""
+
 
 
