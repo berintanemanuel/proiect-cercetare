@@ -18,6 +18,7 @@ from src.classifiers import (
     classify_vbc_ablated,
     classify_zero_shot,
     decide_from_verifications,
+    run_vbc_step1,
 )
 from src.evaluate import compute_css, compute_fpr, compute_macro_f1
 from src.llm_client import LLMClient, extract_json_object
@@ -396,4 +397,65 @@ def test_strict_model_disables_cross_model_cache_and_fallback(tmp_path: Path, mo
     assert len(calls) == 1
     assert strict._switch_to_next_gemini_model("daily quota reached") is False
     assert strict.model == "gemini-3.5-flash-lite"
+
+
+def test_vbc_step1_top2_routing_stance_and_deduplication(tmp_path: Path):
+    """Verify Step 1 removes 'none', filters schemes, deduplicates p2, and normalizes stance."""
+    seen_prompts = []
+
+    def mock_transport(messages, model, temperature):
+        prompt = messages[-1]["content"]
+        seen_prompts.append(prompt)
+        if "dup_test" in prompt:
+            return (
+                '{"primary_scheme": "sample_generalization", '
+                '"secondary_scheme": "sample_generalization", '
+                '"author_stance": "Quoting another commenter", '
+                '"rationale": "Quotes a hasty generalization."}'
+            )
+        if "invalid_stance" in prompt:
+            return (
+                '{"primary_scheme": "causal_claim", '
+                '"secondary_scheme": "naturalness_appeal", '
+                '"author_stance": null, '
+                '"rationale": "Blends causal and nature cues."}'
+            )
+        return (
+            '{"primary_scheme": "sample_generalization", '
+            '"secondary_scheme": "consequence_chain", '
+            '"author_stance": "asserting", '
+            '"rationale": "Anecdote plus slippery slope."}'
+        )
+
+    llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
+
+    # 1. Filtered classes (CoCoLoFa 8-class) excludes causal_claim and 'none'
+    item_filtered = {"id": "c1", "argument": "One bad app means all bans lead to tyranny.", "context": "News."}
+    res_filtered = run_vbc_step1(item_filtered, llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
+    assert '"none"' not in seen_prompts[0].lower()
+    assert "causal_claim" not in seen_prompts[0]
+    assert res_filtered == {
+        "primary_scheme": "sample_generalization",
+        "secondary_scheme": "consequence_chain",
+        "candidate_schemes": ["sample_generalization", "consequence_chain"],
+        "author_stance": "asserting",
+        "rationale": "Anecdote plus slippery slope.",
+    }
+
+    # 2. Duplicate p2 == p1 collapses secondary_scheme to 'none', plus quoting stance normalization
+    item_dup = {"id": "c2", "argument": "dup_test argument", "context": "Reply context."}
+    res_dup = run_vbc_step1(item_dup, llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
+    assert res_dup["primary_scheme"] == "sample_generalization"
+    assert res_dup["secondary_scheme"] == "none"
+    assert res_dup["candidate_schemes"] == ["sample_generalization"]
+    assert res_dup["author_stance"] == "rebutting_or_quoting"
+
+    # 3. Excluded scheme hallucinated in p1 under COCOLOFA_FALLACY_CLASSES + null stance -> asserting
+    item_excl = {"id": "c3", "argument": "invalid_stance argument", "context": "Context."}
+    res_excl = run_vbc_step1(item_excl, llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
+    assert res_excl["primary_scheme"] == "none"
+    assert res_excl["secondary_scheme"] == "naturalness_appeal"
+    assert res_excl["candidate_schemes"] == ["naturalness_appeal"]
+    assert res_excl["author_stance"] == "asserting"
+
 

@@ -123,71 +123,53 @@ def run_vbc_step1(
     item: dict,
     llm: LLMClient,
     candidate_classes: tuple[str, ...] = FALLACY_CLASSES,
-) -> tuple[str, str]:
-    """VBC Step 1: Identify the neutral argumentation scheme without fallacy bias."""
+) -> dict:
+    """VBC Step 1: Route to the top-2 candidate schemes and attribute author stance."""
     allowed_schemes = {
         s_id for s_id, fallacy in SCHEME_TO_FALLACY.items() if fallacy in candidate_classes
     }
-    full_schemes_list = "\n".join(
-        f'- "{s_id}": {desc}' for s_id, desc in SCHEME_DESCRIPTIONS.items()
-    )
-    system_prompt = (
-        "You are an argumentation analyst. Identify the general reasoning structure used in the text. "
-        "Do NOT judge whether the argument is valid or flawed yet. Respond strictly in JSON."
-    )
-    if candidate_classes == FALLACY_CLASSES:
-        user_prompt = (
-            f"[VBC STEP 1: SCHEME IDENTIFICATION]\n"
-            f"Which of the following general reasoning patterns is primarily used in the argument?\n"
-            f"{full_schemes_list}\n"
-            f'- "none": None of these specific reasoning patterns is used.\n\n'
-            f"{_format_input(item)}\n\n"
-            f'Return JSON: {{"scheme_id": "<scheme_id or none>", "rationale": "<brief explanation>"}}'
-        )
-        resp = llm.complete_json(system_prompt, user_prompt)
-        scheme_id = normalize_scheme_id(resp.get("scheme_id", "none"), allowed_schemes=allowed_schemes)
-        return scheme_id, str(resp.get("rationale", ""))
-
-    # Filtered candidate classes (e.g., 8-class CoCoLoFa benchmark)
-    filtered_schemes_list = "\n".join(
+    schemes_list = "\n".join(
         f'- "{s_id}": {desc}'
         for s_id, desc in SCHEME_DESCRIPTIONS.items()
         if s_id in allowed_schemes
     )
+    system_prompt = (
+        "You are an argumentation analyst. Identify the two closest general reasoning structures "
+        "used in the text and the speaker's stance toward the claim. "
+        "Do NOT judge whether the argument is valid or flawed yet. Respond strictly in JSON."
+    )
     user_prompt = (
-        f"[VBC STEP 1: SCHEME IDENTIFICATION]\n"
-        f"Which of the following general reasoning patterns is primarily used in the argument?\n"
-        f"{filtered_schemes_list}\n"
-        f'- "none": None of these specific reasoning patterns is used by the speaker (e.g., general observation, balanced comment, or refuting someone else\'s claim without using one of the patterns above).\n\n'
+        f"[VBC STEP 1: TOP-2 SCHEME ROUTING & STANCE ATTRIBUTION]\n"
+        f"Select the top-2 closest reasoning patterns from the list below (primary_scheme and secondary_scheme, "
+        f"must be distinct scheme_ids from the list):\n"
+        f"{schemes_list}\n\n"
+        f"Also classify author_stance as one of:\n"
+        f'- "asserting": The author is making, endorsing, or defending an argument or claim themselves.\n'
+        f'- "rebutting_or_quoting": The author is merely quoting, questioning, summarizing, or refuting '
+        f"someone else's claim without committing a fallacious inference of their own.\n\n"
         f"{_format_input(item)}\n\n"
-        f'Return JSON: {{"scheme_id": "<scheme_id or none>", "rationale": "<brief explanation>"}}'
+        f'Return JSON: {{"primary_scheme": "<best matching scheme_id from list>", '
+        f'"secondary_scheme": "<second best matching scheme_id from list>", '
+        f'"author_stance": "asserting|rebutting_or_quoting", '
+        f'"rationale": "<brief explanation>"}}'
     )
-    # Reuse cached 11-scheme Step 1 answer if it already maps to one of the allowed schemes or 'none'
-    full_prompt = (
-        f"[VBC STEP 1: SCHEME IDENTIFICATION]\n"
-        f"Which of the following general reasoning patterns is primarily used in the argument?\n"
-        f"{full_schemes_list}\n"
-        f'- "none": None of these specific reasoning patterns is used.\n\n'
-        f"{_format_input(item)}\n\n"
-        f'Return JSON: {{"scheme_id": "<scheme_id or none>", "rationale": "<brief explanation>"}}'
-    )
-    cached_full = llm._get_cached_response(
-        [{"role": "system", "content": system_prompt}, {"role": "user", "content": full_prompt}]
-    )
-    if cached_full is not None:
-        try:
-            from src.llm_client import extract_json_object
-            parsed_full = extract_json_object(cached_full)
-            raw_s = normalize_scheme_id(parsed_full.get("scheme_id", "none"))
-            if raw_s == "none" or raw_s in allowed_schemes:
-                return raw_s, str(parsed_full.get("rationale", ""))
-        except Exception:
-            pass
 
     resp = llm.complete_json(system_prompt, user_prompt)
-    scheme_id = normalize_scheme_id(resp.get("scheme_id", "none"), allowed_schemes=allowed_schemes)
+    p1 = normalize_scheme_id(resp.get("primary_scheme", ""), allowed_schemes=allowed_schemes)
+    p2 = normalize_scheme_id(
+        resp.get("secondary_scheme", ""),
+        allowed_schemes=allowed_schemes - {p1},
+    )
+    raw_stance = str(resp.get("author_stance") or "").strip().lower()
+    stance = "rebutting_or_quoting" if ("rebut" in raw_stance or "quot" in raw_stance) else "asserting"
     rationale = str(resp.get("rationale", ""))
-    return scheme_id, rationale
+    return {
+        "primary_scheme": p1,
+        "secondary_scheme": p2,
+        "candidate_schemes": [s for s in (p1, p2) if s != "none"],
+        "author_stance": stance,
+        "rationale": rationale,
+    }
 
 
 def run_vbc_step2(item: dict, scheme_id: str, llm: LLMClient) -> list[dict]:
