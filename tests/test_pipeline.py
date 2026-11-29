@@ -449,6 +449,7 @@ def test_vbc_step1_top2_routing_stance_and_deduplication(tmp_path: Path):
     res_filtered = run_vbc_step1(item_filtered, llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
     assert '"none"' not in seen_prompts[0].lower()
     assert "causal_claim" not in seen_prompts[0]
+    assert "target argument's author" in seen_prompts[0].lower()
     assert res_filtered == {
         "primary_scheme": "sample_generalization",
         "secondary_scheme": "consequence_chain",
@@ -473,20 +474,34 @@ def test_vbc_step1_top2_routing_stance_and_deduplication(tmp_path: Path):
     assert res_excl["candidate_schemes"] == ["naturalness_appeal"]
     assert res_excl["author_stance"] == "asserting"
 
+    # 4. Refuting/questioning stance strings normalize to rebutting_or_quoting, and null rationale -> ""
+    def stance_transport(messages, model, temperature):
+        prompt = messages[-1]["content"]
+        if "question_case" in prompt:
+            return '{"primary_scheme": "popular_consensus", "secondary_scheme": "false_dilemma", "author_stance": "Questioning parent claim", "rationale": null}'
+        return '{"primary_scheme": "popular_consensus", "secondary_scheme": "disjunctive_framing", "author_stance": "Refuting opponent", "rationale": "Refutes."}'
+
+    stance_llm = LLMClient(cache_path=str(tmp_path / "stance_cache.db"), transport=stance_transport)
+    res_ref = run_vbc_step1({"id": "c4", "argument": "refute_case", "context": "Ctx"}, stance_llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
+    assert res_ref["author_stance"] == "rebutting_or_quoting"
+    res_q = run_vbc_step1({"id": "c5", "argument": "question_case", "context": "Ctx"}, stance_llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
+    assert res_q["author_stance"] == "rebutting_or_quoting"
+    assert res_q["rationale"] == ""
+
 
 def test_vbc_step2_joint_verification_and_alignment(tmp_path: Path):
-    """Verify Step 2 evaluates 2 schemes in 1 call, aligns out-of-order output, and handles empty schemes."""
+    """Verify Step 2 evaluates 2 schemes in 1 call, aligns out-of-order/mixed-case output, and handles empty schemes."""
     calls = []
 
     def mock_transport(messages, model, temperature):
         calls.append(messages[-1]["content"])
-        # Return out-of-order items, omit scheme_id, and omit q_5_2 to test alignment & fallback
+        # Return out-of-order items, mixed-case/whitespace question_id, null evidence, omit scheme_id & q_5_2
         return json.dumps(
             {
                 "verifications": [
-                    {"question_id": "q_5_1", "state": "Violated", "evidence": "Speculative leap"},
+                    {"question_id": "q_5_1", "state": "Violated", "evidence": None},
                     {"question_id": "q_4_2", "state": "Satisfied", "evidence": "Multiple sources cited"},
-                    {"question_id": "q_4_1", "state": "Satisfied", "evidence": "Survey data given"},
+                    {"question_id": " Q_4_1 ", "state": "Satisfied", "evidence": "Survey data given"},
                 ]
             }
         )
@@ -504,6 +519,7 @@ def test_vbc_step2_joint_verification_and_alignment(tmp_path: Path):
     assert len(calls) == 1
     assert "sample_generalization" in calls[0]
     assert "consequence_chain" in calls[0]
+    assert "target argument's author" in calls[0].lower()
     assert [v["question_id"] for v in res] == ["q_4_1", "q_4_2", "q_5_1", "q_5_2"]
     assert [v["scheme_id"] for v in res] == [
         "sample_generalization",
@@ -513,30 +529,32 @@ def test_vbc_step2_joint_verification_and_alignment(tmp_path: Path):
     ]
     assert res[0]["state"] == "Satisfied"
     assert res[2]["state"] == "Violated"
+    assert res[2]["evidence"] == ""
     assert res[3]["state"] == "Not Mentioned"
     assert res[3]["evidence"] == ""
 
 
 def test_decide_from_verifications_v2_priority_and_edges():
-    """Verify stance gating, p1->p2 violation priority, all-satisfied, warrant rule, and empty guards."""
-    # 1. Stance check overrides Violated verifications
-    violated_p1 = [
-        {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Violated", "evidence": "Unverified"},
-        {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": "Ok"},
+    """Verify p1->p2 violation priority, untagged lookup, deduplication, out-of-order q1, and empty guards."""
+    # 1. p1 takes precedence when both p1 and p2 are Violated (also without scheme_id tags)
+    both_violated_untagged = [
+        {"question_id": "q_5_1", "state": "Violated", "evidence": "Speculative"},
+        {"question_id": "q_4_1", "state": "Violated", "evidence": "Too small sample"},
+        {"question_id": "q_4_2", "state": "Satisfied", "evidence": "Ok"},
+        {"question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
     ]
     assert decide_from_verifications(
-        ["authority_citation", "popular_consensus"],
-        violated_p1,
+        ["sample_generalization", "consequence_chain"],
+        both_violated_untagged,
         allow_abstention=False,
-        author_stance="rebutting_or_quoting",
-    ) == ("Valid", None, None)
+    ) == ("Hasty Generalization", "sample_generalization", "q_4_1")
 
-    # 2. p1 Satisfied + p2 Violated -> triggers p2 fallacy and question_id
+    # 2. p1 Satisfied + p2 Violated (untagged verifications) -> triggers p2 fallacy and question_id
     p1_ok_p2_bad = [
-        {"scheme_id": "sample_generalization", "question_id": "q_4_1", "state": "Satisfied", "evidence": "Ok"},
-        {"scheme_id": "sample_generalization", "question_id": "q_4_2", "state": "Satisfied", "evidence": "Ok"},
-        {"scheme_id": "consequence_chain", "question_id": "q_5_1", "state": "Violated", "evidence": "Speculative"},
-        {"scheme_id": "consequence_chain", "question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
+        {"question_id": "q_4_1", "state": "Satisfied", "evidence": "Ok"},
+        {"question_id": "q_4_2", "state": "Satisfied", "evidence": "Ok"},
+        {"question_id": "q_5_1", "state": "Violated", "evidence": "Speculative"},
+        {"question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
     ]
     assert decide_from_verifications(
         ["sample_generalization", "consequence_chain"],
@@ -544,15 +562,13 @@ def test_decide_from_verifications_v2_priority_and_edges():
         allow_abstention=False,
     ) == ("Slippery Slope", "consequence_chain", "q_5_1")
 
-    # 3. All Satisfied across p1 and p2 -> ("Valid", p1, None)
+    # 3. All Satisfied across p1 and p2 -> ("Valid", p1, None), even with duplicate candidate_schemes
     all_ok = [
         {"scheme_id": "sample_generalization", "question_id": "q_4_1", "state": "Satisfied", "evidence": "Ok"},
         {"scheme_id": "sample_generalization", "question_id": "q_4_2", "state": "Satisfied", "evidence": "Ok"},
-        {"scheme_id": "consequence_chain", "question_id": "q_5_1", "state": "Satisfied", "evidence": "Ok"},
-        {"scheme_id": "consequence_chain", "question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
     ]
     assert decide_from_verifications(
-        ["sample_generalization", "consequence_chain"],
+        ["sample_generalization", "sample_generalization"],
         all_ok,
         allow_abstention=True,
     ) == ("Valid", "sample_generalization", None)
@@ -570,14 +586,14 @@ def test_decide_from_verifications_v2_priority_and_edges():
         allow_abstention=False,
     ) == ("Valid", "authority_citation", None)
 
-    # 5. Context-present warrant rule: V_{p1}[0] != Satisfied -> (phi(p1), p1, V_{p1}[0]["question_id"])
-    p1_warrant_missing = [
-        {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Not Mentioned", "evidence": ""},
+    # 5. Out-of-order verifications with q_1_1 Not Mentioned still resolves primary warrant q_1_1
+    p1_warrant_missing_out_of_order = [
         {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": ""},
+        {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Not Mentioned", "evidence": ""},
     ]
     assert decide_from_verifications(
         ["authority_citation"],
-        p1_warrant_missing,
+        p1_warrant_missing_out_of_order,
         allow_abstention=False,
     ) == ("Appeal to Authority", "authority_citation", "q_1_1")
 
@@ -605,19 +621,26 @@ def test_decide_from_verifications_v2_priority_and_edges():
 
 
 def test_classify_vbc_v2_collision_stance_and_ablated(tmp_path: Path):
-    """Verify VBC v2 resolves 2-scheme collisions in <=2 calls, respects rebutting stance, and updates VBC_Ablated."""
+    """Verify VBC v2 resolves 2-scheme collisions in <=2 calls, verifies rebuttals via Step 2, and handles edge cases."""
     call_log = []
 
     def mock_transport(messages, model, temperature):
         prompt = messages[-1]["content"]
         call_log.append(prompt)
         if "VBC STEP 1" in prompt:
-            if "rebuttal_case" in prompt:
+            if "pure_rebuttal_case" in prompt:
                 return (
                     '{"primary_scheme": "sample_generalization", '
                     '"secondary_scheme": "consequence_chain", '
                     '"author_stance": "rebutting_or_quoting", '
-                    '"rationale": "Speaker is quoting someone else."}'
+                    '"rationale": "Speaker critiques parent commenter\'s claim."}'
+                )
+            if "fallacious_rebuttal_case" in prompt:
+                return (
+                    '{"primary_scheme": "consequence_chain", '
+                    '"secondary_scheme": "popular_consensus", '
+                    '"author_stance": "rebutting_or_quoting", '
+                    '"rationale": "Rebuts parent but also invokes majority consensus."}'
                 )
             if "unknown_schemes_case" in prompt:
                 return (
@@ -633,6 +656,28 @@ def test_classify_vbc_v2_collision_stance_and_ablated(tmp_path: Path):
                 '"rationale": "Blends sample and slope."}'
             )
         if "VBC STEP 2" in prompt:
+            if "pure_rebuttal_case" in prompt:
+                return json.dumps(
+                    {
+                        "verifications": [
+                            {"scheme_id": "sample_generalization", "question_id": "q_4_1", "state": "Satisfied", "evidence": "Author is criticizing opponent's sample generalization, not asserting it"},
+                            {"scheme_id": "sample_generalization", "question_id": "q_4_2", "state": "Satisfied", "evidence": "Not asserted by author"},
+                            {"scheme_id": "consequence_chain", "question_id": "q_5_1", "state": "Satisfied", "evidence": "Not asserted by author"},
+                            {"scheme_id": "consequence_chain", "question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
+                        ]
+                    }
+                )
+            if "fallacious_rebuttal_case" in prompt:
+                return json.dumps(
+                    {
+                        "verifications": [
+                            {"scheme_id": "consequence_chain", "question_id": "q_5_1", "state": "Satisfied", "evidence": "Author only refutes parent slope"},
+                            {"scheme_id": "consequence_chain", "question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
+                            {"scheme_id": "popular_consensus", "question_id": "q_2_1", "state": "Violated", "evidence": "Author claims most people agree without factual evidence"},
+                            {"scheme_id": "popular_consensus", "question_id": "q_2_2", "state": "Violated", "evidence": "Bandwagon assertion"},
+                        ]
+                    }
+                )
             return json.dumps(
                 {
                     "verifications": [
@@ -663,35 +708,52 @@ def test_classify_vbc_v2_collision_stance_and_ablated(tmp_path: Path):
     assert res_col["predicted_fine_label"] == "Slippery Slope"
     assert res_col["predicted_label"] == "Slippery Slope"
 
-    # 2. Rebutting / quoting stance returns Valid with detected_scheme == p1
+    # 2. Pure rebuttal goes through Step 2 (2 calls) and returns Valid when Step 2 confirms no asserted leap
     call_log.clear()
     rebut_item = {
         "id": "reb_1",
-        "argument": "rebuttal_case: You claim one store closing collapses the economy, which makes no sense.",
+        "argument": "pure_rebuttal_case: You claim one store closing collapses the economy, which makes no sense.",
         "context": "Reply thread.",
     }
     res_reb = classify_vbc(rebut_item, llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
-    assert len(call_log) <= 2
+    assert len(call_log) == 2
     assert res_reb["author_stance"] == "rebutting_or_quoting"
     assert res_reb["predicted_fine_label"] == "Valid"
     assert res_reb["predicted_label"] == "Valid"
     assert res_reb["violated_question_id"] is None
     assert res_reb["detected_scheme"] == "sample_generalization"
 
-    # 3. Unrecognized Step 1 schemes do not crash and skip Step 2
+    # 3. Fallacious rebuttal is NOT blindly marked Valid; Step 2 catches the author's own Appeal to Majority
+    call_log.clear()
+    fallacious_rebut_item = {
+        "id": "reb_2",
+        "argument": "fallacious_rebuttal_case: Your slippery slope is wrong, and most people agree with me.",
+        "context": "Reply thread.",
+    }
+    res_freb = classify_vbc(fallacious_rebut_item, llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
+    assert len(call_log) == 2
+    assert res_freb["author_stance"] == "rebutting_or_quoting"
+    assert res_freb["predicted_fine_label"] == "Appeal to Majority"
+    assert res_freb["predicted_label"] == "Appeal to Majority"
+    assert res_freb["detected_scheme"] == "popular_consensus"
+    assert res_freb["violated_question_id"] == "q_2_1"
+
+    # 4. Unrecognized Step 1 schemes do not crash, skip Step 2, and do not emit "Scheme 'none' verified"
     call_log.clear()
     bogus_item = {
         "id": "bog_1",
         "argument": "unknown_schemes_case statement.",
-        "context": "Some context.",
+        "context": None,
     }
     res_bog = classify_vbc(bogus_item, llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
     assert len(call_log) == 1
+    assert res_bog["detected_scheme"] == "none"
     assert res_bog["predicted_fine_label"] == "Valid"
     assert res_bog["predicted_label"] == "Valid"
     assert res_bog["verifications"] == []
+    assert "Scheme 'none'" not in res_bog["explanation"]
 
-    # 4. VBC_Ablated passes both schemes and author_stance into Step 3 ablated prompt
+    # 5. VBC_Ablated passes both schemes and author_stance into Step 3 ablated prompt
     call_log.clear()
     abl_llm = LLMClient(cache_path=str(tmp_path / "cache_ablated.db"), transport=mock_transport)
     res_abl = classify_vbc_ablated(collision_item, abl_llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
@@ -703,8 +765,3 @@ def test_classify_vbc_v2_collision_stance_and_ablated(tmp_path: Path):
     assert res_abl["secondary_scheme"] == "consequence_chain"
     assert res_abl["author_stance"] == "asserting"
     assert res_abl["predicted_label"] == "Slippery Slope"
-
-
-
-
-
