@@ -490,19 +490,33 @@ def test_vbc_step1_top2_routing_stance_and_deduplication(tmp_path: Path):
 
 
 def test_vbc_step2_joint_verification_and_alignment(tmp_path: Path):
-    """Verify Step 2 evaluates 2 schemes in 1 call, aligns out-of-order/mixed-case output, and handles empty schemes."""
+    """Verify Step 2 parses scheme_usage separately from strict evidence verification and aligns output."""
     calls = []
 
     def mock_transport(messages, model, temperature):
-        calls.append(messages[-1]["content"])
-        # Return out-of-order items, mixed-case/whitespace question_id, null evidence, omit scheme_id & q_5_2
+        prompt = messages[-1]["content"]
+        calls.append(prompt)
+        if "omitted_usage" in prompt:
+            return json.dumps(
+                {
+                    "verifications": [
+                        {"question_id": "q_5_1", "state": "Violated", "evidence": None},
+                        {"question_id": "q_4_2", "state": "Satisfied", "evidence": "Multiple sources cited"},
+                        {"question_id": " Q_4_1 ", "state": "Satisfied", "evidence": "Survey data given"},
+                    ]
+                }
+            )
         return json.dumps(
             {
+                "scheme_usage": {
+                    "sample_generalization": False,
+                    "consequence_chain": True,
+                },
                 "verifications": [
                     {"question_id": "q_5_1", "state": "Violated", "evidence": None},
                     {"question_id": "q_4_2", "state": "Satisfied", "evidence": "Multiple sources cited"},
                     {"question_id": " Q_4_1 ", "state": "Satisfied", "evidence": "Survey data given"},
-                ]
+                ],
             }
         )
 
@@ -514,12 +528,14 @@ def test_vbc_step2_joint_verification_and_alignment(tmp_path: Path):
     assert run_vbc_step2(item, ["none"], llm) == []
     assert len(calls) == 0
 
-    # Joint 2-scheme verification makes 1 LLM call and orders Q_{p1} then Q_{p2}
+    # Joint 2-scheme verification makes 1 LLM call, attaches used_by_author, and avoids the old loophole wording
     res = run_vbc_step2(item, ["sample_generalization", "consequence_chain"], llm)
     assert len(calls) == 1
     assert "sample_generalization" in calls[0]
     assert "consequence_chain" in calls[0]
     assert "target argument's author" in calls[0].lower()
+    assert "valid observation" not in calls[0].lower()
+    assert "scheme_usage" in calls[0]
     assert [v["question_id"] for v in res] == ["q_4_1", "q_4_2", "q_5_1", "q_5_2"]
     assert [v["scheme_id"] for v in res] == [
         "sample_generalization",
@@ -527,15 +543,24 @@ def test_vbc_step2_joint_verification_and_alignment(tmp_path: Path):
         "consequence_chain",
         "consequence_chain",
     ]
+    assert [v["used_by_author"] for v in res] == [False, False, True, True]
     assert res[0]["state"] == "Satisfied"
     assert res[2]["state"] == "Violated"
     assert res[2]["evidence"] == ""
     assert res[3]["state"] == "Not Mentioned"
     assert res[3]["evidence"] == ""
 
+    # Missing scheme_usage defaults used_by_author to True for safety
+    res_omitted = run_vbc_step2(
+        {"id": "x2", "argument": "omitted_usage Arg", "context": "Ctx"},
+        ["sample_generalization", "consequence_chain"],
+        llm,
+    )
+    assert all(v["used_by_author"] is True for v in res_omitted)
+
 
 def test_decide_from_verifications_v2_priority_and_edges():
-    """Verify p1->p2 violation priority, untagged lookup, deduplication, out-of-order q1, and empty guards."""
+    """Verify used_by_author filtering, p1->p2 violation priority, untagged lookup, deduplication, and empty guards."""
     # 1. p1 takes precedence when both p1 and p2 are Violated (also without scheme_id tags)
     both_violated_untagged = [
         {"question_id": "q_5_1", "state": "Violated", "evidence": "Speculative"},
@@ -549,7 +574,31 @@ def test_decide_from_verifications_v2_priority_and_edges():
         allow_abstention=False,
     ) == ("Hasty Generalization", "sample_generalization", "q_4_1")
 
-    # 2. p1 Satisfied + p2 Violated (untagged verifications) -> triggers p2 fallacy and question_id
+    # 2. If p1 is NOT used_by_author (even if marked Violated) and p2 IS used_by_author and Violated -> triggers p2
+    p1_unused_p2_violated = [
+        {"scheme_id": "sample_generalization", "used_by_author": False, "question_id": "q_4_1", "state": "Violated", "evidence": "Quoted from opponent"},
+        {"scheme_id": "sample_generalization", "used_by_author": False, "question_id": "q_4_2", "state": "Violated", "evidence": "Quoted"},
+        {"scheme_id": "consequence_chain", "used_by_author": True, "question_id": "q_5_1", "state": "Violated", "evidence": "Author's own speculative leap"},
+        {"scheme_id": "consequence_chain", "used_by_author": True, "question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
+    ]
+    assert decide_from_verifications(
+        ["sample_generalization", "consequence_chain"],
+        p1_unused_p2_violated,
+        allow_abstention=False,
+    ) == ("Slippery Slope", "consequence_chain", "q_5_1")
+
+    # 3. If ALL candidate schemes have used_by_author == False -> ("Valid", None, None) even if states are Violated
+    none_used = [
+        {"scheme_id": "sample_generalization", "used_by_author": False, "question_id": "q_4_1", "state": "Violated", "evidence": ""},
+        {"scheme_id": "sample_generalization", "used_by_author": False, "question_id": "q_4_2", "state": "Not Mentioned", "evidence": ""},
+    ]
+    assert decide_from_verifications(
+        ["sample_generalization"],
+        none_used,
+        allow_abstention=False,
+    ) == ("Valid", None, None)
+
+    # 4. p1 Satisfied + p2 Violated (untagged verifications) -> triggers p2 fallacy and question_id
     p1_ok_p2_bad = [
         {"question_id": "q_4_1", "state": "Satisfied", "evidence": "Ok"},
         {"question_id": "q_4_2", "state": "Satisfied", "evidence": "Ok"},
@@ -562,7 +611,7 @@ def test_decide_from_verifications_v2_priority_and_edges():
         allow_abstention=False,
     ) == ("Slippery Slope", "consequence_chain", "q_5_1")
 
-    # 3. All Satisfied across p1 and p2 -> ("Valid", p1, None), even with duplicate candidate_schemes
+    # 5. All Satisfied across p1 and p2 -> ("Valid", p1, None), even with duplicate candidate_schemes
     all_ok = [
         {"scheme_id": "sample_generalization", "question_id": "q_4_1", "state": "Satisfied", "evidence": "Ok"},
         {"scheme_id": "sample_generalization", "question_id": "q_4_2", "state": "Satisfied", "evidence": "Ok"},
@@ -573,7 +622,7 @@ def test_decide_from_verifications_v2_priority_and_edges():
         allow_abstention=True,
     ) == ("Valid", "sample_generalization", None)
 
-    # 4. Context-present warrant rule: V_{p1}[0] == Satisfied -> ("Valid", p1, None) even with Not Mentioned in p2
+    # 6. Context-present warrant rule: V_{p1}[0] == Satisfied -> ("Valid", p1, None) even with Not Mentioned in p2
     p1_warrant_ok = [
         {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Satisfied", "evidence": "Verified expert"},
         {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Not Mentioned", "evidence": ""},
@@ -586,7 +635,7 @@ def test_decide_from_verifications_v2_priority_and_edges():
         allow_abstention=False,
     ) == ("Valid", "authority_citation", None)
 
-    # 5. Out-of-order verifications with q_1_1 Not Mentioned still resolves primary warrant q_1_1
+    # 7. Out-of-order verifications with q_1_1 Not Mentioned still resolves primary warrant q_1_1
     p1_warrant_missing_out_of_order = [
         {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": ""},
         {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Not Mentioned", "evidence": ""},
@@ -597,7 +646,7 @@ def test_decide_from_verifications_v2_priority_and_edges():
         allow_abstention=False,
     ) == ("Appeal to Authority", "authority_citation", "q_1_1")
 
-    # 6. Bare-claim abstention when not all questions are Satisfied
+    # 8. Bare-claim abstention when not all questions are Satisfied
     p1_ok_p2_unmentioned = [
         {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Satisfied", "evidence": ""},
         {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": ""},
@@ -610,7 +659,7 @@ def test_decide_from_verifications_v2_priority_and_edges():
         allow_abstention=True,
     ) == ("Not Enough Context", "authority_citation", None)
 
-    # 7. Empty candidate_schemes / empty verifications guard (no IndexError)
+    # 9. Empty candidate_schemes / empty verifications guard (no IndexError)
     assert decide_from_verifications([], [], allow_abstention=False) == ("Valid", None, None)
     assert decide_from_verifications(["none"], [], allow_abstention=False) == ("Valid", None, None)
     assert decide_from_verifications(["authority_citation"], [], allow_abstention=False) == (
@@ -659,33 +708,45 @@ def test_classify_vbc_v2_collision_stance_and_ablated(tmp_path: Path):
             if "pure_rebuttal_case" in prompt:
                 return json.dumps(
                     {
+                        "scheme_usage": {
+                            "sample_generalization": False,
+                            "consequence_chain": False,
+                        },
                         "verifications": [
-                            {"scheme_id": "sample_generalization", "question_id": "q_4_1", "state": "Satisfied", "evidence": "Author is criticizing opponent's sample generalization, not asserting it"},
-                            {"scheme_id": "sample_generalization", "question_id": "q_4_2", "state": "Satisfied", "evidence": "Not asserted by author"},
-                            {"scheme_id": "consequence_chain", "question_id": "q_5_1", "state": "Satisfied", "evidence": "Not asserted by author"},
+                            {"scheme_id": "sample_generalization", "question_id": "q_4_1", "state": "Violated", "evidence": "Opponent used small sample"},
+                            {"scheme_id": "sample_generalization", "question_id": "q_4_2", "state": "Violated", "evidence": "Opponent cherry-picked"},
+                            {"scheme_id": "consequence_chain", "question_id": "q_5_1", "state": "Violated", "evidence": "Opponent slope"},
                             {"scheme_id": "consequence_chain", "question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
-                        ]
+                        ],
                     }
                 )
             if "fallacious_rebuttal_case" in prompt:
                 return json.dumps(
                     {
+                        "scheme_usage": {
+                            "consequence_chain": False,
+                            "popular_consensus": True,
+                        },
                         "verifications": [
-                            {"scheme_id": "consequence_chain", "question_id": "q_5_1", "state": "Satisfied", "evidence": "Author only refutes parent slope"},
+                            {"scheme_id": "consequence_chain", "question_id": "q_5_1", "state": "Violated", "evidence": "Parent slope"},
                             {"scheme_id": "consequence_chain", "question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
                             {"scheme_id": "popular_consensus", "question_id": "q_2_1", "state": "Violated", "evidence": "Author claims most people agree without factual evidence"},
                             {"scheme_id": "popular_consensus", "question_id": "q_2_2", "state": "Violated", "evidence": "Bandwagon assertion"},
-                        ]
+                        ],
                     }
                 )
             return json.dumps(
                 {
+                    "scheme_usage": {
+                        "sample_generalization": True,
+                        "consequence_chain": True,
+                    },
                     "verifications": [
                         {"scheme_id": "sample_generalization", "question_id": "q_4_1", "state": "Satisfied", "evidence": "Sample confirmed"},
                         {"scheme_id": "sample_generalization", "question_id": "q_4_2", "state": "Satisfied", "evidence": "No cherry-picking"},
                         {"scheme_id": "consequence_chain", "question_id": "q_5_1", "state": "Violated", "evidence": "No causal link for chain"},
                         {"scheme_id": "consequence_chain", "question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
-                    ]
+                    ],
                 }
             )
         return '{"predicted_label": "Slippery Slope", "explanation": "Speculative chain."}'
@@ -708,7 +769,7 @@ def test_classify_vbc_v2_collision_stance_and_ablated(tmp_path: Path):
     assert res_col["predicted_fine_label"] == "Slippery Slope"
     assert res_col["predicted_label"] == "Slippery Slope"
 
-    # 2. Pure rebuttal goes through Step 2 (2 calls) and returns Valid when Step 2 confirms no asserted leap
+    # 2. Pure rebuttal goes through Step 2 (2 calls) and returns Valid with detected_scheme='none' when neither scheme is used by author
     call_log.clear()
     rebut_item = {
         "id": "reb_1",
@@ -721,9 +782,9 @@ def test_classify_vbc_v2_collision_stance_and_ablated(tmp_path: Path):
     assert res_reb["predicted_fine_label"] == "Valid"
     assert res_reb["predicted_label"] == "Valid"
     assert res_reb["violated_question_id"] is None
-    assert res_reb["detected_scheme"] == "sample_generalization"
+    assert res_reb["detected_scheme"] == "none"
 
-    # 3. Fallacious rebuttal is NOT blindly marked Valid; Step 2 catches the author's own Appeal to Majority
+    # 3. Fallacious rebuttal is NOT blindly marked Valid; Step 2 skips parent's scheme and catches author's own Appeal to Majority
     call_log.clear()
     fallacious_rebut_item = {
         "id": "reb_2",

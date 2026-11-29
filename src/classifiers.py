@@ -40,9 +40,6 @@ def decide_from_verifications(
     if not schemes:
         return "Valid", None, None
 
-    p1 = schemes[0]
-    p2 = schemes[1] if len(schemes) > 1 else None
-
     by_scheme: dict[str, list[dict]] = {}
     for v in verifications:
         q_key = str(v.get("question_id") or "").strip().lower()
@@ -50,10 +47,21 @@ def decide_from_verifications(
         if s_id:
             by_scheme.setdefault(s_id, []).append(v)
 
-    v_p1 = by_scheme.get(p1, [])
-    v_p2 = by_scheme.get(p2, []) if p2 else []
+    active_schemes = [
+        s
+        for s in schemes
+        if not by_scheme.get(s) or any(v.get("used_by_author", True) is not False for v in by_scheme[s])
+    ]
+    if not active_schemes:
+        return "Valid", None, None
 
-    for scheme, v_list in ((p1, v_p1), (p2, v_p2)):
+    a1 = active_schemes[0]
+    a2 = active_schemes[1] if len(active_schemes) > 1 else None
+
+    v_a1 = by_scheme.get(a1, [])
+    v_a2 = by_scheme.get(a2, []) if a2 else []
+
+    for scheme, v_list in ((a1, v_a1), (a2, v_a2)):
         if not scheme:
             continue
         for v in v_list:
@@ -61,23 +69,23 @@ def decide_from_verifications(
                 return SCHEME_TO_FALLACY[scheme], scheme, v.get("question_id")
 
     if (
-        v_p1
-        and all(v.get("state") == "Satisfied" for v in v_p1)
-        and (not v_p2 or all(v.get("state") == "Satisfied" for v in v_p2))
+        v_a1
+        and all(v.get("state") == "Satisfied" for v in v_a1)
+        and (not v_a2 or all(v.get("state") == "Satisfied" for v in v_a2))
     ):
-        return "Valid", p1, None
+        return "Valid", a1, None
 
-    if not allow_abstention and v_p1:
-        primary_q_id = SCHEME_QUESTIONS[p1][0][0].lower()
+    if not allow_abstention and v_a1:
+        primary_q_id = SCHEME_QUESTIONS[a1][0][0].lower()
         primary_v = next(
-            (v for v in v_p1 if str(v.get("question_id") or "").strip().lower() == primary_q_id),
-            v_p1[0],
+            (v for v in v_a1 if str(v.get("question_id") or "").strip().lower() == primary_q_id),
+            v_a1[0],
         )
         if primary_v.get("state") == "Satisfied":
-            return "Valid", p1, None
-        return SCHEME_TO_FALLACY[p1], p1, primary_v.get("question_id")
+            return "Valid", a1, None
+        return SCHEME_TO_FALLACY[a1], a1, primary_v.get("question_id")
 
-    return "Not Enough Context", p1, None
+    return "Not Enough Context", a1, None
 
 
 def classify_zero_shot(
@@ -202,8 +210,67 @@ def run_vbc_step1(
     }
 
 
+def _normalize_bool(val: object, default: bool = True) -> bool:
+    """Normalize boolean or string flag values with a conservative default."""
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, (int, float)):
+        return bool(val)
+    if isinstance(val, str):
+        cleaned = val.strip().lower()
+        if cleaned in ("false", "no", "0", "unused", "not used"):
+            return False
+        if cleaned in ("true", "yes", "1", "used"):
+            return True
+    return default
+
+
+def _extract_scheme_usage(
+    resp: dict,
+    raw_verifs: list,
+    valid_schemes: list[str],
+) -> dict[str, bool]:
+    """Extract per-scheme used_by_author flags, defaulting to True if omitted."""
+    usage = {s_id: True for s_id in valid_schemes}
+    allowed_set = set(valid_schemes)
+    explicit_schemes: set[str] = set()
+
+    raw_usage = resp.get("scheme_usage")
+    if isinstance(raw_usage, dict):
+        for raw_key, raw_val in raw_usage.items():
+            s_id = normalize_scheme_id(str(raw_key), allowed_schemes=allowed_set)
+            if s_id != "none":
+                usage[s_id] = _normalize_bool(raw_val, default=True)
+                explicit_schemes.add(s_id)
+    elif isinstance(raw_usage, list):
+        for entry in raw_usage:
+            if not isinstance(entry, dict):
+                continue
+            s_id = normalize_scheme_id(str(entry.get("scheme_id", "")), allowed_schemes=allowed_set)
+            if s_id != "none" and "used_by_author" in entry:
+                usage[s_id] = _normalize_bool(entry.get("used_by_author"), default=True)
+                explicit_schemes.add(s_id)
+
+    per_scheme_flags: dict[str, list[bool]] = {}
+    for v in raw_verifs:
+        if not isinstance(v, dict) or "used_by_author" not in v:
+            continue
+        q_key = str(v.get("question_id") or "").strip().lower()
+        s_id = normalize_scheme_id(str(v.get("scheme_id", "")), allowed_schemes=allowed_set)
+        if s_id == "none":
+            s_id = _QUESTION_TO_SCHEME.get(q_key, "none")
+        if s_id in allowed_set and s_id not in explicit_schemes:
+            per_scheme_flags.setdefault(s_id, []).append(
+                _normalize_bool(v.get("used_by_author"), default=True)
+            )
+    for s_id, flags in per_scheme_flags.items():
+        usage[s_id] = any(flags)
+
+    return usage
+
+
 def run_vbc_step2(item: dict, scheme_ids: list[str] | str, llm: LLMClient) -> list[dict]:
-    """VBC Step 2: Check candidate schemes' critical verification questions in one joint call."""
+    """VBC Step 2: Check scheme applicability and critical verification questions in one joint call."""
     raw_ids = [scheme_ids] if isinstance(scheme_ids, str) else list(scheme_ids)
     valid_schemes = list(dict.fromkeys(s_id for s_id in raw_ids if s_id in SCHEME_QUESTIONS))
     if not valid_schemes:
@@ -215,28 +282,32 @@ def run_vbc_step2(item: dict, scheme_ids: list[str] | str, llm: LLMClient) -> li
         q_lines = "\n".join(f'  - {q_id}: "{q_text}"' for q_id, q_text in SCHEME_QUESTIONS[s_id])
         scheme_blocks.append(f'Scheme "{s_id}" ({desc}):\n{q_lines}')
     questions_block = "\n\n".join(scheme_blocks)
+    usage_schema = ", ".join(f'"{s}": true|false' for s in valid_schemes)
 
     system_prompt = (
-        "You are a careful argument-and-context verifier. Evaluate each critical question "
-        "strictly for claims asserted by the target Argument's author (not a quoted or replied-to commenter in Context). "
-        "Respond strictly in JSON."
+        "You are a careful argument-and-context verifier. First determine whether the target "
+        "Argument's author actually uses each candidate scheme, then verify each critical question "
+        "strictly against concrete evidence. Respond strictly in JSON."
     )
     user_prompt = (
-        f"[VBC STEP 2: CRITICAL QUESTION VERIFICATION]\n"
-        f"Candidate Reasoning Schemes: {', '.join(valid_schemes)}\n"
-        f"Evaluate each verification question below ONLY for reasoning committed by the target Argument's author "
-        f"(ignore claims made by a parent/quoted commenter in Context unless the target Argument's author adopts them) "
-        f"using ONLY these three states:\n"
-        f'- "Satisfied": Concrete evidence in the Context confirms the requirement holds, OR the target Argument\'s author '
-        f"does not actually assert an unwarranted inference under this scheme (e.g., the scheme only appears in a "
-        f"quoted/replied-to comment they are criticizing, does not apply to their own claim, or they are making a valid observation).\n"
-        f'- "Violated": The target Argument\'s author themselves (not a quoted or replied-to commenter) asserts a conclusion '
-        f"using this reasoning scheme AND either (a) the Context contradicts the requirement, OR (b) the Context provides no "
-        f"substantiating warrant for the author's inferential leap.\n"
+        f"[VBC STEP 2: SCHEME APPLICABILITY & CRITICAL QUESTION VERIFICATION]\n"
+        f"Candidate Reasoning Schemes: {', '.join(valid_schemes)}\n\n"
+        f"Task A - scheme_usage (for EACH candidate scheme):\n"
+        f"- true: The target Argument's author actually relies on this reasoning pattern to support their own claim "
+        f"(even when replying to someone else).\n"
+        f"- false: ONLY if the target Argument's author does NOT use this scheme themselves (e.g., it appears "
+        f"only in a quoted/replied-to comment they are criticizing, it does not appear in their argument, or a "
+        f"word like 'natural' is purely idiomatic).\n\n"
+        f"Task B - Critical Questions (for EACH question, judge strictly against Argument and Context):\n"
+        f'- "Satisfied": Concrete evidence in the Argument or Context confirms the critical requirement holds '
+        f"(do NOT mark Satisfied merely because the author's opinion sounds reasonable or empathetic).\n"
+        f'- "Violated": Either (a) the Context contradicts the requirement, OR (b) the author asserts a claim '
+        f"using this scheme without concrete substantiating warrant in the Argument or Context.\n"
         f'- "Not Mentioned": Use ONLY when no external context is provided ("[No additional context provided]").\n\n'
         f"Verification Questions:\n{questions_block}\n\n"
         f"{_format_input(item)}\n\n"
-        f'Return JSON: {{"verifications": [{{"scheme_id": "<scheme_id>", "question_id": "<q_id>", '
+        f'Return JSON: {{"scheme_usage": {{{usage_schema}}}, '
+        f'"verifications": [{{"scheme_id": "<scheme_id>", "question_id": "<q_id>", '
         f'"state": "Satisfied|Violated|Not Mentioned", "evidence": "<brief quote or reason>"}}]}}'
     )
 
@@ -244,6 +315,7 @@ def run_vbc_step2(item: dict, scheme_ids: list[str] | str, llm: LLMClient) -> li
     raw_verifs = resp.get("verifications", [])
     if not isinstance(raw_verifs, list):
         raw_verifs = []
+    scheme_usage = _extract_scheme_usage(resp, raw_verifs, valid_schemes)
     by_id = {
         str(v.get("question_id") or "").strip().lower(): v
         for v in raw_verifs
@@ -252,11 +324,13 @@ def run_vbc_step2(item: dict, scheme_ids: list[str] | str, llm: LLMClient) -> li
 
     results: list[dict] = []
     for s_id in valid_schemes:
+        used = scheme_usage.get(s_id, True)
         for q_id, q_text in SCHEME_QUESTIONS[s_id]:
             matched = by_id.get(q_id.lower(), {})
             results.append(
                 {
                     "scheme_id": s_id,
+                    "used_by_author": used,
                     "question_id": q_id,
                     "question_text": q_text,
                     "state": normalize_verification_state(matched.get("state", "Not Mentioned")),
@@ -285,9 +359,7 @@ def classify_vbc(
         verifications,
         allow_abstention=not has_context,
     )
-    detected_scheme = triggered_scheme or (
-        p1 if p1 != "none" else (candidate_schemes[0] if candidate_schemes else "none")
-    )
+    detected_scheme = triggered_scheme or "none"
 
     if violated_q:
         failed_ev = next((v["evidence"] for v in verifications if v["question_id"] == violated_q), "")
@@ -295,6 +367,8 @@ def classify_vbc(
     elif fine_label == "Valid":
         if not candidate_schemes:
             explanation = f"No valid scheme detected ({step1['rationale']})."
+        elif triggered_scheme is None:
+            explanation = "Candidate schemes not asserted by target author (no fallacy scheme applied)."
         elif stance == "rebutting_or_quoting":
             explanation = (
                 f"Scheme '{detected_scheme}' verified as Valid "
