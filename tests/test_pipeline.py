@@ -866,3 +866,65 @@ def test_vbc_step1_is_context_blind_and_invariant_across_triplet(tmp_path: Path)
     assert "quantum chemist" not in seen_prompts[0]
     assert "Context:" not in seen_prompts[0]
 
+
+def test_vbc_step2_abstention_prompt_override_and_warrant_fallback(tmp_path: Path):
+    """Verify bare Step 2 prompt avoids warrant-absence self-violation, allow_abstention override works, and fallback is flagged."""
+    step2_prompts = []
+
+    def mock_transport(messages, model, temperature):
+        prompt = messages[-1]["content"]
+        if "VBC STEP 1" in prompt:
+            return (
+                '{"primary_scheme": "naturalness_appeal", '
+                '"secondary_scheme": "tradition_appeal", '
+                '"author_stance": "asserting", '
+                '"rationale": "Appeals to nature."}'
+            )
+        step2_prompts.append(prompt)
+        if "explicit_violation" in prompt:
+            return json.dumps(
+                {
+                    "scheme_usage": {"naturalness_appeal": True, "tradition_appeal": False},
+                    "verifications": [
+                        {"scheme_id": "naturalness_appeal", "question_id": "q_9_1", "state": "Violated", "evidence": "Contradicted"},
+                        {"scheme_id": "naturalness_appeal", "question_id": "q_9_2", "state": "Satisfied", "evidence": "Ok"},
+                    ],
+                }
+            )
+        return json.dumps(
+            {
+                "scheme_usage": {"naturalness_appeal": True, "tradition_appeal": False},
+                "verifications": [
+                    {"scheme_id": "naturalness_appeal", "question_id": "q_9_1", "state": "Not Mentioned", "evidence": "Missing warrant"},
+                    {"scheme_id": "naturalness_appeal", "question_id": "q_9_2", "state": "Not Mentioned", "evidence": "Missing risk data"},
+                ],
+            }
+        )
+
+    llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
+
+    # 1. Bare claim (c = empty) uses evidence-sensitive abstention prompt without burden-of-proof conflict
+    bare_item = {"id": "b1", "argument": "Natural remedies are gentler.", "context": ""}
+    res_bare = classify_vbc(bare_item, llm)
+    assert res_bare["predicted_fine_label"] == "Not Enough Context"
+    assert res_bare["warrant_fallback_triggered"] is False
+    assert "do not mark violated merely because external supporting context is absent" in step2_prompts[0].lower()
+    assert "without concrete substantiating warrant" not in step2_prompts[0].lower()
+
+    # 2. Explicit allow_abstention=False on a contextless self-contained text (e.g. MAFALDA)
+    #    switches Step 2 to burden-of-proof mode and marks warrant_fallback_triggered=True when q_9_1 is Not Mentioned
+    mafalda_item = {"id": "m1", "argument": "Natural remedies are gentler.", "context": ""}
+    res_mafalda = classify_vbc(mafalda_item, llm, allow_abstention=False)
+    assert len(step2_prompts) == 2
+    assert "without concrete substantiating warrant" in step2_prompts[1].lower()
+    assert res_mafalda["predicted_fine_label"] == "Appeal to Nature"
+    assert res_mafalda["violated_question_id"] == "q_9_1"
+    assert res_mafalda["warrant_fallback_triggered"] is True
+
+    # 3. Explicit Violated with context does NOT set warrant_fallback_triggered
+    ctx_viol = {"id": "c1", "argument": "explicit_violation natural oil is better.", "context": "Lab test shows dermatitis."}
+    res_viol = classify_vbc(ctx_viol, llm)
+    assert res_viol["predicted_fine_label"] == "Appeal to Nature"
+    assert res_viol["warrant_fallback_triggered"] is False
+
+

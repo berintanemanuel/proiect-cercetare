@@ -275,12 +275,20 @@ def _extract_scheme_usage(
     return usage
 
 
-def run_vbc_step2(item: dict, scheme_ids: list[str] | str, llm: LLMClient) -> list[dict]:
+def run_vbc_step2(
+    item: dict,
+    scheme_ids: list[str] | str,
+    llm: LLMClient,
+    allow_abstention: bool | None = None,
+) -> list[dict]:
     """VBC Step 2: Check scheme applicability and critical verification questions in one joint call."""
     raw_ids = [scheme_ids] if isinstance(scheme_ids, str) else list(scheme_ids)
     valid_schemes = list(dict.fromkeys(s_id for s_id in raw_ids if s_id in SCHEME_QUESTIONS))
     if not valid_schemes:
         return []
+
+    has_context = bool(str(item.get("context") or "").strip())
+    abstention_mode = (not has_context) if allow_abstention is None else allow_abstention
 
     scheme_blocks: list[str] = []
     for s_id in valid_schemes:
@@ -289,6 +297,29 @@ def run_vbc_step2(item: dict, scheme_ids: list[str] | str, llm: LLMClient) -> li
         scheme_blocks.append(f'Scheme "{s_id}" ({desc}):\n{q_lines}')
     questions_block = "\n\n".join(scheme_blocks)
     usage_schema = ", ".join(f'"{s}": true|false' for s in valid_schemes)
+
+    if abstention_mode:
+        task_b_block = (
+            "Task B - Critical Questions (for EACH question, judge strictly against the Argument alone; "
+            "external context is absent):\n"
+            '- "Satisfied": The Argument itself supplies concrete, self-contained evidence confirming the '
+            "critical requirement holds (do NOT mark Satisfied merely because the author's opinion sounds reasonable).\n"
+            '- "Violated": The Argument itself explicitly contradicts or self-violates the critical requirement '
+            "on its face (do NOT mark Violated merely because external supporting context is absent).\n"
+            '- "Not Mentioned": Resolving the critical requirement depends on external background facts not '
+            "provided in the Argument (such as unstated credentials, sample details, mechanisms, resource limits, "
+            "or comparative evidence).\n\n"
+        )
+    else:
+        task_b_block = (
+            "Task B - Critical Questions (for EACH question, judge strictly against Argument and Context):\n"
+            '- "Satisfied": Concrete evidence in the Argument or Context confirms the critical requirement holds '
+            "(do NOT mark Satisfied merely because the author's opinion sounds reasonable or empathetic).\n"
+            '- "Violated": Either (a) the Argument or Context contradicts the requirement, OR (b) the author '
+            "asserts a claim using this scheme without concrete substantiating warrant in the Argument or Context.\n"
+            '- "Not Mentioned": Avoid when context is provided; use only if the criterion genuinely cannot be '
+            "evaluated from the supplied text.\n\n"
+        )
 
     system_prompt = (
         "You are a careful argument-and-context verifier. First determine whether the target "
@@ -304,12 +335,7 @@ def run_vbc_step2(item: dict, scheme_ids: list[str] | str, llm: LLMClient) -> li
         f"- false: ONLY if the target Argument's author does NOT use this scheme themselves (e.g., it appears "
         f"only in a quoted/replied-to comment they are criticizing, it does not appear in their argument, or a "
         f"word like 'natural' is purely idiomatic).\n\n"
-        f"Task B - Critical Questions (for EACH question, judge strictly against Argument and Context):\n"
-        f'- "Satisfied": Concrete evidence in the Argument or Context confirms the critical requirement holds '
-        f"(do NOT mark Satisfied merely because the author's opinion sounds reasonable or empathetic).\n"
-        f'- "Violated": Either (a) the Context contradicts the requirement, OR (b) the author asserts a claim '
-        f"using this scheme without concrete substantiating warrant in the Argument or Context.\n"
-        f'- "Not Mentioned": Use ONLY when no external context is provided ("[No additional context provided]").\n\n'
+        f"{task_b_block}"
         f"Verification Questions:\n{questions_block}\n\n"
         f"{_format_input(item)}\n\n"
         f'Return JSON: {{"scheme_usage": {{{usage_schema}}}, '
@@ -350,6 +376,7 @@ def classify_vbc(
     item: dict,
     llm: LLMClient,
     candidate_classes: tuple[str, ...] = FALLACY_CLASSES,
+    allow_abstention: bool | None = None,
 ) -> dict:
     """Proposed 3-Step Verify-Before-Classify (VBC) pipeline."""
     step1 = run_vbc_step1(item, llm, candidate_classes=candidate_classes)
@@ -359,17 +386,39 @@ def classify_vbc(
     stance = step1["author_stance"]
 
     has_context = bool(str(item.get("context") or "").strip())
-    verifications = run_vbc_step2(item, candidate_schemes, llm) if candidate_schemes else []
+    effective_allow_abstention = (not has_context) if allow_abstention is None else allow_abstention
+    verifications = (
+        run_vbc_step2(item, candidate_schemes, llm, allow_abstention=effective_allow_abstention)
+        if candidate_schemes
+        else []
+    )
     fine_label, triggered_scheme, violated_q = decide_from_verifications(
         candidate_schemes,
         verifications,
-        allow_abstention=not has_context,
+        allow_abstention=effective_allow_abstention,
     )
     detected_scheme = triggered_scheme or "none"
 
+    violated_entry = (
+        next((v for v in verifications if v["question_id"] == violated_q), None)
+        if violated_q
+        else None
+    )
+    warrant_fallback_triggered = bool(
+        not effective_allow_abstention
+        and violated_entry is not None
+        and violated_entry.get("state") != "Violated"
+    )
+
     if violated_q:
-        failed_ev = next((v["evidence"] for v in verifications if v["question_id"] == violated_q), "")
-        explanation = f"Scheme '{detected_scheme}' violated {violated_q}: {failed_ev}"
+        failed_ev = violated_entry["evidence"] if violated_entry else ""
+        if warrant_fallback_triggered:
+            explanation = (
+                f"Scheme '{detected_scheme}' lacked substantiated primary warrant on {violated_q} "
+                f"(burden-of-proof fallback): {failed_ev}"
+            )
+        else:
+            explanation = f"Scheme '{detected_scheme}' violated {violated_q}: {failed_ev}"
     elif fine_label == "Valid":
         if not candidate_schemes:
             explanation = f"No valid scheme detected ({step1['rationale']})."
@@ -398,6 +447,7 @@ def classify_vbc(
         "author_stance": stance,
         "verifications": verifications,
         "violated_question_id": violated_q,
+        "warrant_fallback_triggered": warrant_fallback_triggered,
         "explanation": explanation,
     }
 
