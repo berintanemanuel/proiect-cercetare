@@ -21,6 +21,12 @@ def _format_input(item: dict) -> str:
     return f"Argument:\n{arg}\n\nContext:\n{ctx_display}"
 
 
+def _format_argument_only(item: dict) -> str:
+    """Format only the target argument text for context-blind Step 1 scheme routing."""
+    arg = str(item.get("argument") or "").strip()
+    return f"Argument:\n{arg}"
+
+
 _QUESTION_TO_SCHEME: dict[str, str] = {
     q_id.lower(): s_id for s_id, questions in SCHEME_QUESTIONS.items() for q_id, _ in questions
 }
@@ -175,13 +181,13 @@ def run_vbc_step1(
         f"[VBC STEP 1: TOP-2 SCHEME ROUTING & STANCE ATTRIBUTION]\n"
         f"Select the top-2 closest reasoning patterns used by the target Argument's author to support their own claim "
         f"(primary_scheme and secondary_scheme, must be distinct scheme_ids from the list). "
-        f"Do NOT select a pattern that only appears in a quoted or replied-to comment unless the target Argument's author also uses it:\n"
+        f"Do NOT select a pattern that the target Argument's author is only quoting, questioning, or criticizing from someone else rather than using themselves:\n"
         f"{schemes_list}\n\n"
         f"Also classify author_stance as one of:\n"
         f'- "asserting": The author is making, endorsing, or defending an argument or claim themselves (including when replying to another comment using their own reasoning).\n'
         f'- "rebutting_or_quoting": The author is primarily quoting, questioning, summarizing, or refuting '
         f"someone else's claim.\n\n"
-        f"{_format_input(item)}\n\n"
+        f"{_format_argument_only(item)}\n\n"
         f'Return JSON: {{"primary_scheme": "<best matching scheme_id from list>", '
         f'"secondary_scheme": "<second best matching scheme_id from list>", '
         f'"author_stance": "asserting|rebutting_or_quoting", '

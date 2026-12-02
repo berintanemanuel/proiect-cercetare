@@ -826,3 +826,43 @@ def test_classify_vbc_v2_collision_stance_and_ablated(tmp_path: Path):
     assert res_abl["secondary_scheme"] == "consequence_chain"
     assert res_abl["author_stance"] == "asserting"
     assert res_abl["predicted_label"] == "Slippery Slope"
+
+
+def test_vbc_step1_is_context_blind_and_invariant_across_triplet(tmp_path: Path):
+    """Verify Step 1 sees only the target argument (never external context) and reuses cache across triplets."""
+    seen_prompts = []
+
+    def mock_transport(messages, model, temperature):
+        seen_prompts.append(messages[-1]["content"])
+        return (
+            '{"primary_scheme": "authority_citation", '
+            '"secondary_scheme": "popular_consensus", '
+            '"author_stance": "asserting", '
+            '"rationale": "Cites Dr. Meyer."}'
+        )
+
+    llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
+    shared_arg = "Dr. Meyer won a Nobel Prize and says vitamin C cures viruses, so it works."
+    bare = {"id": "t01_bare", "argument": shared_arg, "context": ""}
+    supp = {
+        "id": "t01_supp",
+        "argument": shared_arg,
+        "context": "Dr. Meyer specialized in clinical immunology and led replicated trials.",
+    }
+    und = {
+        "id": "t01_und",
+        "argument": shared_arg,
+        "context": "Dr. Meyer is a quantum chemist with no medical training.",
+    }
+
+    r_bare = run_vbc_step1(bare, llm)
+    r_supp = run_vbc_step1(supp, llm)
+    r_und = run_vbc_step1(und, llm)
+
+    assert r_bare == r_supp == r_und
+    assert len(seen_prompts) == 1
+    assert shared_arg in seen_prompts[0]
+    assert "clinical immunology" not in seen_prompts[0]
+    assert "quantum chemist" not in seen_prompts[0]
+    assert "Context:" not in seen_prompts[0]
+
