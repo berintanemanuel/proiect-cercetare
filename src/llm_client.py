@@ -154,8 +154,27 @@ GEMINI_FALLBACK_MODELS: tuple[str, ...] = (
 )
 
 
+def _parse_usage(raw_usage: object) -> dict[str, int] | None:
+    """Extract normalized token counts from an OpenAI-compatible usage payload."""
+    if not isinstance(raw_usage, dict):
+        return None
+    prompt = raw_usage.get("prompt_tokens", raw_usage.get("input_tokens"))
+    completion = raw_usage.get("completion_tokens", raw_usage.get("output_tokens"))
+    total = raw_usage.get("total_tokens")
+    if prompt is None and completion is None and total is None:
+        return None
+    p_int = int(prompt) if prompt is not None else 0
+    c_int = int(completion) if completion is not None else 0
+    t_int = int(total) if total is not None else (p_int + c_int)
+    return {
+        "prompt_tokens": p_int,
+        "completion_tokens": c_int,
+        "total_tokens": t_int,
+    }
+
+
 class LLMClient:
-    """Lightweight LLM client with deterministic SQLite response caching."""
+    """Lightweight LLM client with deterministic SQLite response caching and usage telemetry."""
 
     def __init__(
         self,
@@ -174,10 +193,82 @@ class LLMClient:
         self.strict_model = strict_model
         self.endpoint, self.api_key = _resolve_endpoint_and_key(self.model, api_key, base_url)
         self._exhausted_models: set[str] = set()
+        self._last_http_usage: dict[str, int] | None = None
+        self._last_http_latency_ms: float | None = None
+        self.reset_usage_stats()
 
         self.cache_path = Path(cache_path)
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
+
+    def reset_usage_stats(self) -> None:
+        """Reset accumulated call, token, and latency counters."""
+        self._stats = {
+            "total_requests": 0,
+            "live_calls": 0,
+            "cache_hits": 0,
+            "json_retries": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "tokens_reported_calls": 0,
+            "recorded_latency_ms": 0.0,
+            "latency_reported_calls": 0,
+        }
+
+    def _record_usage(
+        self,
+        usage: dict[str, int] | None,
+        latency_ms: float | None,
+    ) -> None:
+        if usage is not None:
+            self._stats["prompt_tokens"] += usage["prompt_tokens"]
+            self._stats["completion_tokens"] += usage["completion_tokens"]
+            self._stats["total_tokens"] += usage["total_tokens"]
+            self._stats["tokens_reported_calls"] += 1
+        if latency_ms is not None:
+            self._stats["recorded_latency_ms"] += float(latency_ms)
+            self._stats["latency_reported_calls"] += 1
+
+    def get_usage_stats(self, num_items: int | None = None) -> dict:
+        """Return a JSON-serializable summary of call, token, and latency telemetry."""
+        tok_n = self._stats["tokens_reported_calls"]
+        lat_n = self._stats["latency_reported_calls"]
+        summary: dict[str, object] = {
+            "total_requests": self._stats["total_requests"],
+            "live_calls": self._stats["live_calls"],
+            "cache_hits": self._stats["cache_hits"],
+            "json_retries": self._stats["json_retries"],
+            "prompt_tokens": self._stats["prompt_tokens"],
+            "completion_tokens": self._stats["completion_tokens"],
+            "total_tokens": self._stats["total_tokens"],
+            "tokens_reported_calls": tok_n,
+            "mean_prompt_tokens": round(self._stats["prompt_tokens"] / tok_n, 1) if tok_n else None,
+            "mean_completion_tokens": round(self._stats["completion_tokens"] / tok_n, 1) if tok_n else None,
+            "mean_total_tokens": round(self._stats["total_tokens"] / tok_n, 1) if tok_n else None,
+            "recorded_latency_ms": round(self._stats["recorded_latency_ms"], 1),
+            "mean_latency_ms": round(self._stats["recorded_latency_ms"] / lat_n, 1) if lat_n else None,
+        }
+        if num_items is not None and num_items > 0:
+            summary["num_items"] = num_items
+            summary["calls_per_item"] = round(self._stats["total_requests"] / num_items, 3)
+        return summary
+
+    def decoding_metadata(self) -> dict:
+        """Return explicit model and decoding reproducibility metadata."""
+        ignores_temp = "gemini-3.5-flash-lite" in self.model.lower()
+        return {
+            "model": self.model,
+            "endpoint": self.endpoint,
+            "requested_temperature": self.temperature,
+            "temperature_honored": not ignores_temp,
+            "effective_temperature_note": (
+                "Google API ignores custom temperature on gemini-3.5-flash-lite (defaults to 1.0)."
+                if ignores_temp
+                else f"Requested temperature={self.temperature} passed to endpoint."
+            ),
+            "strict_model": self.strict_model,
+        }
 
     def _init_db(self) -> None:
         with sqlite3.connect(self.cache_path) as conn:
@@ -187,10 +278,26 @@ class LLMClient:
                     cache_key TEXT PRIMARY KEY,
                     model TEXT,
                     response_text TEXT,
-                    created_at TEXT
+                    created_at TEXT,
+                    prompt_tokens INTEGER,
+                    completion_tokens INTEGER,
+                    total_tokens INTEGER,
+                    latency_ms REAL
                 )
                 """
             )
+            existing_cols = {
+                row[1] for row in conn.execute("PRAGMA table_info(responses)").fetchall()
+            }
+            migrations = (
+                ("prompt_tokens", "INTEGER"),
+                ("completion_tokens", "INTEGER"),
+                ("total_tokens", "INTEGER"),
+                ("latency_ms", "REAL"),
+            )
+            for col_name, col_type in migrations:
+                if col_name not in existing_cols:
+                    conn.execute(f"ALTER TABLE responses ADD COLUMN {col_name} {col_type}")
 
     def _make_cache_key(self, messages: list[dict[str, str]], model_override: str | None = None) -> str:
         target_model = model_override or self.model
@@ -215,23 +322,64 @@ class LLMClient:
                     candidate_keys.append(k)
         return candidate_keys
 
-    def _get_cached_response(self, messages: list[dict[str, str]]) -> str | None:
+    def _get_cached_entry(
+        self,
+        messages: list[dict[str, str]],
+    ) -> tuple[str, dict[str, int] | None, float | None] | None:
         with sqlite3.connect(self.cache_path) as conn:
             for key in self._candidate_cache_keys(messages):
                 row = conn.execute(
-                    "SELECT response_text FROM responses WHERE cache_key = ?",
+                    """
+                    SELECT response_text, prompt_tokens, completion_tokens, total_tokens, latency_ms
+                    FROM responses
+                    WHERE cache_key = ?
+                    """,
                     (key,),
                 ).fetchone()
                 if row is not None:
-                    return row[0]
+                    text, p_tok, c_tok, t_tok, lat_ms = row
+                    usage = (
+                        {
+                            "prompt_tokens": int(p_tok or 0),
+                            "completion_tokens": int(c_tok or 0),
+                            "total_tokens": int(t_tok if t_tok is not None else (p_tok or 0) + (c_tok or 0)),
+                        }
+                        if (p_tok is not None or c_tok is not None or t_tok is not None)
+                        else None
+                    )
+                    return text, usage, (float(lat_ms) if lat_ms is not None else None)
         return None
 
-    def _save_cached_response(self, messages: list[dict[str, str]], response_text: str) -> None:
+    def _get_cached_response(self, messages: list[dict[str, str]]) -> str | None:
+        entry = self._get_cached_entry(messages)
+        return entry[0] if entry is not None else None
+
+    def _save_cached_response(
+        self,
+        messages: list[dict[str, str]],
+        response_text: str,
+        usage: dict[str, int] | None = None,
+        latency_ms: float | None = None,
+    ) -> None:
         cache_key = self._make_cache_key(messages, self.model)
         with sqlite3.connect(self.cache_path) as conn:
             conn.execute(
-                "INSERT OR REPLACE INTO responses (cache_key, model, response_text, created_at) VALUES (?, ?, ?, ?)",
-                (cache_key, self.model, response_text, datetime.now(timezone.utc).isoformat()),
+                """
+                INSERT OR REPLACE INTO responses (
+                    cache_key, model, response_text, created_at,
+                    prompt_tokens, completion_tokens, total_tokens, latency_ms
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    cache_key,
+                    self.model,
+                    response_text,
+                    datetime.now(timezone.utc).isoformat(),
+                    usage["prompt_tokens"] if usage else None,
+                    usage["completion_tokens"] if usage else None,
+                    usage["total_tokens"] if usage else None,
+                    latency_ms,
+                ),
             )
 
     def _delete_cached_responses(self, messages: list[dict[str, str]]) -> None:
@@ -245,18 +393,37 @@ class LLMClient:
             return self.transport(messages, self.model, self.temperature)
         return self._http_call(messages)
 
+    def _invoke_model_with_meta(
+        self,
+        messages: list[dict[str, str]],
+    ) -> tuple[str, dict[str, int] | None, float]:
+        self._last_http_usage = None
+        self._last_http_latency_ms = None
+        t0 = time.perf_counter()
+        raw_text = self._invoke_model(messages)
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        latency_ms = self._last_http_latency_ms if self._last_http_latency_ms is not None else elapsed_ms
+        return raw_text, self._last_http_usage, latency_ms
+
     def complete_text(self, system_prompt: str, user_prompt: str) -> str:
         """Return raw text response from cache or LLM API."""
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ]
-        cached = self._get_cached_response(messages)
-        if cached is not None:
-            return cached
+        cached_entry = self._get_cached_entry(messages)
+        if cached_entry is not None:
+            text, usage, lat_ms = cached_entry
+            self._stats["total_requests"] += 1
+            self._stats["cache_hits"] += 1
+            self._record_usage(usage, lat_ms)
+            return text
 
-        response_text = self._invoke_model(messages)
-        self._save_cached_response(messages, response_text)
+        response_text, usage, lat_ms = self._invoke_model_with_meta(messages)
+        self._stats["total_requests"] += 1
+        self._stats["live_calls"] += 1
+        self._record_usage(usage, lat_ms)
+        self._save_cached_response(messages, response_text, usage=usage, latency_ms=lat_ms)
         return response_text
 
     def complete_json(self, system_prompt: str, user_prompt: str) -> dict:
@@ -265,10 +432,15 @@ class LLMClient:
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ]
-        cached = self._get_cached_response(base_messages)
-        if cached is not None:
+        cached_entry = self._get_cached_entry(base_messages)
+        if cached_entry is not None:
+            cached_text, usage, lat_ms = cached_entry
             try:
-                return extract_json_object(cached)
+                parsed = extract_json_object(cached_text)
+                self._stats["total_requests"] += 1
+                self._stats["cache_hits"] += 1
+                self._record_usage(usage, lat_ms)
+                return parsed
             except (ValueError, json.JSONDecodeError):
                 self._delete_cached_responses(base_messages)
 
@@ -277,6 +449,7 @@ class LLMClient:
             if attempt == 0:
                 messages = base_messages
             else:
+                self._stats["json_retries"] += 1
                 messages = [
                     {"role": "system", "content": system_prompt},
                     {
@@ -287,10 +460,13 @@ class LLMClient:
                         ),
                     },
                 ]
-            raw_text = self._invoke_model(messages)
+            raw_text, usage, lat_ms = self._invoke_model_with_meta(messages)
+            self._stats["live_calls"] += 1
+            self._record_usage(usage, lat_ms)
             try:
                 parsed = extract_json_object(raw_text)
-                self._save_cached_response(base_messages, raw_text)
+                self._stats["total_requests"] += 1
+                self._save_cached_response(base_messages, raw_text, usage=usage, latency_ms=lat_ms)
                 return parsed
             except (ValueError, json.JSONDecodeError) as err:
                 last_err = err
@@ -346,11 +522,14 @@ class LLMClient:
                 method="POST",
             )
             try:
+                t0 = time.perf_counter()
                 with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
-                    if is_gemini:
-                        time.sleep(3.0)  # Smoothly pace live requests under free-tier 15 RPM limit
-                    return data["choices"][0]["message"]["content"]
+                self._last_http_latency_ms = (time.perf_counter() - t0) * 1000.0
+                self._last_http_usage = _parse_usage(data.get("usage"))
+                if is_gemini:
+                    time.sleep(3.0)  # Smoothly pace live requests under free-tier 15 RPM limit
+                return data["choices"][0]["message"]["content"]
             except urllib.error.HTTPError as err:
                 error_body = err.read().decode("utf-8", errors="replace")
                 # Only switch model permanently if its DAILY quota (GenerateRequestsPerDay) is exhausted

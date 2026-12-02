@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import sys
+import time
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -42,6 +43,8 @@ def run_models_on_dataset(
 
     for model_name, classify_fn in models.items():
         print(f"[{dataset_name}] Running {model_name} on {len(items)} items...")
+        llm.reset_usage_stats()
+        t0 = time.perf_counter()
         preds: list[dict] = []
         for idx, item in enumerate(items, start=1):
             pred = classify_fn(item)
@@ -49,16 +52,23 @@ def run_models_on_dataset(
             if idx % 20 == 0 or idx == len(items):
                 print(f"  {model_name}: {idx}/{len(items)} completed")
 
+        wall_time_s = round(time.perf_counter() - t0, 3)
+        stats = llm.get_usage_stats(num_items=len(items))
+        stats["wall_time_s"] = wall_time_s
+
         preds_by_model[model_name] = preds
-        metrics_by_model[model_name] = evaluate_predictions(
-            items, preds, target_classes=candidate_classes
+        metrics = evaluate_predictions(items, preds, target_classes=candidate_classes)
+        metrics["inference_stats"] = stats
+        metrics["warrant_fallback_count"] = sum(
+            1 for p in preds if p.get("warrant_fallback_triggered")
         )
+        metrics_by_model[model_name] = metrics
 
     return metrics_by_model, preds_by_model
 
 
 def print_summary_table(title: str, metrics_by_model: dict[str, dict], is_triplets: bool) -> None:
-    """Print a clean Markdown table of results to the terminal."""
+    """Print a clean Markdown table of results and inference cost stats to the terminal."""
     print(f"\n### {title}")
     if is_triplets:
         print("| Model | FPR (Bare) | FPR (Supporting) | FPR (All Valid) | CSS | Undermining Macro-F1 | Overall Acc |")
@@ -76,6 +86,25 @@ def print_summary_table(title: str, metrics_by_model: dict[str, dict], is_triple
             print(
                 f"| {name} | {m['fpr_all_valid']:.1%} | "
                 f"{m['macro_f1']:.1%} | {m['overall_accuracy']:.1%} |"
+            )
+
+    if any("inference_stats" in m for m in metrics_by_model.values()):
+        print("\n| Model | Calls/Item | Live / Cache | Avg Prompt Tok | Avg Compl Tok | Avg Latency (ms) | Wall (s) |")
+        print("|---|---:|---:|---:|---:|---:|---:|")
+        for name, m in metrics_by_model.items():
+            st = m.get("inference_stats", {})
+            calls_per_item = st.get("calls_per_item", 0.0)
+            live = st.get("live_calls", 0)
+            cache = st.get("cache_hits", 0)
+            avg_p = st.get("mean_prompt_tokens")
+            avg_c = st.get("mean_completion_tokens")
+            avg_lat = st.get("mean_latency_ms")
+            wall_s = st.get("wall_time_s", 0.0)
+            print(
+                f"| {name} | {calls_per_item:.2f} | {live}/{cache} | "
+                f"{avg_p if avg_p is not None else 'n/a'} | "
+                f"{avg_c if avg_c is not None else 'n/a'} | "
+                f"{avg_lat if avg_lat is not None else 'n/a'} | {wall_s:.2f} |"
             )
 
 
@@ -160,7 +189,10 @@ def main() -> None:
     metrics_file = results_dir / "experiment_metrics.json"
     preds_file = results_dir / "predictions.json"
 
-    all_metrics: dict[str, dict] = {"model": llm.model}
+    all_metrics: dict[str, dict] = {
+        "model": llm.model,
+        "run_config": llm.decoding_metadata(),
+    }
     all_predictions: dict[str, dict] = {}
     if args.dataset != "all" and not args.limit:
         if metrics_file.exists():
@@ -169,6 +201,7 @@ def main() -> None:
                 if isinstance(existing_m, dict):
                     all_metrics.update(existing_m)
                     all_metrics["model"] = llm.model
+                    all_metrics["run_config"] = llm.decoding_metadata()
             except (OSError, json.JSONDecodeError):
                 pass
         if preds_file.exists():

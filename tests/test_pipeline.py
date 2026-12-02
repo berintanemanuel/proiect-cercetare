@@ -928,3 +928,127 @@ def test_vbc_step2_abstention_prompt_override_and_warrant_fallback(tmp_path: Pat
     assert res_viol["warrant_fallback_triggered"] is False
 
 
+def test_llm_client_usage_telemetry_and_legacy_db_migration(tmp_path: Path):
+    """Verify legacy 4-column cache migrates cleanly and HTTP usage/latency stats replay on cache hits."""
+    import sqlite3
+
+    cache_file = tmp_path / "legacy_cache.db"
+    with sqlite3.connect(cache_file) as conn:
+        conn.execute(
+            "CREATE TABLE responses (cache_key TEXT PRIMARY KEY, model TEXT, response_text TEXT, created_at TEXT)"
+        )
+        conn.execute(
+            "INSERT INTO responses VALUES ('old_key', 'test', '{\"ok\": true}', '2026-11-01T00:00:00Z')"
+        )
+
+    class UsageHandler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            _ = self.rfile.read(length)
+            resp = json.dumps(
+                {
+                    "choices": [{"message": {"content": '{"predicted_label": "Valid"}'}}],
+                    "usage": {"prompt_tokens": 120, "completion_tokens": 30, "total_tokens": 150},
+                }
+            ).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(resp)))
+            self.end_headers()
+            self.wfile.write(resp)
+
+        def log_message(self, format, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), UsageHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        client = LLMClient(
+            model="lmstudio/qwen2.5-7b-instruct",
+            base_url=f"http://127.0.0.1:{port}",
+            cache_path=str(cache_file),
+        )
+        # Legacy row preserved after schema migration
+        with sqlite3.connect(cache_file) as conn:
+            assert conn.execute("SELECT response_text FROM responses WHERE cache_key='old_key'").fetchone()[0] == '{"ok": true}'
+
+        # Live call records tokens & latency
+        out1 = client.complete_json("sys", "user prompt 1")
+        assert out1 == {"predicted_label": "Valid"}
+        stats_live = client.get_usage_stats(num_items=1)
+        assert stats_live["total_requests"] == 1
+        assert stats_live["live_calls"] == 1
+        assert stats_live["cache_hits"] == 0
+        assert stats_live["prompt_tokens"] == 120
+        assert stats_live["completion_tokens"] == 30
+        assert stats_live["total_tokens"] == 150
+        assert stats_live["mean_latency_ms"] is not None and stats_live["mean_latency_ms"] >= 0.0
+
+        # Reset stats, repeat same prompt -> cache hit replays persisted token counts
+        client.reset_usage_stats()
+        out2 = client.complete_json("sys", "user prompt 1")
+        assert out2 == {"predicted_label": "Valid"}
+        stats_cached = client.get_usage_stats(num_items=1)
+        assert stats_cached["total_requests"] == 1
+        assert stats_cached["live_calls"] == 0
+        assert stats_cached["cache_hits"] == 1
+        assert stats_cached["prompt_tokens"] == 120
+        assert stats_cached["completion_tokens"] == 30
+        assert stats_cached["total_tokens"] == 150
+        assert stats_cached["calls_per_item"] == 1.0
+
+        # Decoding metadata distinguishes temperature-honoring vs gemini-3.5-flash-lite
+        meta_local = client.decoding_metadata()
+        assert meta_local["temperature_honored"] is True
+        gemini_meta = LLMClient(
+            model="gemini-3.5-flash-lite",
+            api_key="dummy",
+            cache_path=str(cache_file),
+        ).decoding_metadata()
+        assert gemini_meta["temperature_honored"] is False
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_run_models_on_dataset_logs_inference_stats_and_fallback(tmp_path: Path):
+    """Verify run_models_on_dataset attaches inference_stats (calls/item, wall_time_s) and warrant_fallback_count."""
+    from scripts.run_experiments import run_models_on_dataset
+
+    def mock_transport(messages, model, temperature):
+        prompt = messages[-1]["content"]
+        if "VBC STEP 1" in prompt:
+            return '{"primary_scheme": "authority_citation", "secondary_scheme": "popular_consensus", "author_stance": "asserting", "rationale": "Cites expert"}'
+        if "VBC STEP 2" in prompt:
+            return json.dumps(
+                {
+                    "scheme_usage": {"authority_citation": True, "popular_consensus": False},
+                    "verifications": [
+                        {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Not Mentioned", "evidence": "No creds"},
+                        {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": "Ok"},
+                    ],
+                }
+            )
+        return '{"predicted_label": "Appeal to Authority", "reasoning": "Authority", "explanation": "Authority"}'
+
+    llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
+    items = [
+        {
+            "id": "x1",
+            "condition": "benchmark",
+            "argument": "Dr. X says this works.",
+            "context": "News article without credentials.",
+            "true_label": "Appeal to Authority",
+        }
+    ]
+    metrics_by_model, _ = run_models_on_dataset(items, llm, COCOLOFA_FALLACY_CLASSES, "TestSet")
+    assert metrics_by_model["ZeroShot"]["inference_stats"]["calls_per_item"] == 1.0
+    assert metrics_by_model["CoT"]["inference_stats"]["calls_per_item"] == 1.0
+    assert metrics_by_model["VBC"]["inference_stats"]["calls_per_item"] == 2.0
+    assert metrics_by_model["VBC"]["inference_stats"]["wall_time_s"] >= 0.0
+    assert metrics_by_model["VBC"]["warrant_fallback_count"] == 1
+
+
+
