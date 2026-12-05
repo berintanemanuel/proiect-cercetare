@@ -1201,6 +1201,23 @@ def test_build_cocolofa_full_test_from_local_source(tmp_path: Path):
     assert 'Replying to comment: "Parent comment text."' in items[1]["context"]
 
 
+def test_run_experiments_supports_cocolofa_full_dataset():
+    """Verify run_experiments exposes cocolofa_full spec pointing to data/cocolofa_full_test.json."""
+    from scripts.run_experiments import DATASET_SPECS, build_arg_parser
+
+    assert "cocolofa_full" in DATASET_SPECS
+    spec = DATASET_SPECS["cocolofa_full"]
+    assert spec["filename"] == "cocolofa_full_test.json"
+    assert spec["classes"] == COCOLOFA_FALLACY_CLASSES
+    assert spec["is_triplets"] is False
+
+    parsed = build_arg_parser().parse_args(["--dataset", "cocolofa_full", "--limit", "5"])
+    assert parsed.dataset == "cocolofa_full"
+    assert parsed.limit == 5
+
+
+
+
 
 
 

@@ -148,7 +148,30 @@ def backup_existing_results(
     return backup_dir
 
 
-def main() -> None:
+DATASET_SPECS: dict[str, dict] = {
+    "triplets": {
+        "filename": "context_triplets.json",
+        "classes": FALLACY_CLASSES,
+        "display_name": "Context Triplets",
+        "is_triplets": True,
+    },
+    "cocolofa": {
+        "filename": "cocolofa_sample.json",
+        "classes": COCOLOFA_FALLACY_CLASSES,
+        "display_name": "CoCoLoFa Sample",
+        "is_triplets": False,
+    },
+    "cocolofa_full": {
+        "filename": "cocolofa_full_test.json",
+        "classes": COCOLOFA_FALLACY_CLASSES,
+        "display_name": "CoCoLoFa Full Test",
+        "is_triplets": False,
+    },
+}
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    """Build CLI argument parser for running fallacy detection experiments."""
     parser = argparse.ArgumentParser(description="Run VBC fallacy detection experiments.")
     parser.add_argument("--model", type=str, default=None, help="LLM model name (overrides .env)")
     parser.add_argument(
@@ -159,9 +182,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--dataset",
-        choices=["all", "triplets", "cocolofa"],
+        choices=["all", "triplets", "cocolofa", "cocolofa_full"],
         default="all",
-        help="Which dataset to evaluate",
+        help="Which dataset to evaluate ('all' runs triplets + cocolofa sample; use 'cocolofa_full' for N=798)",
     )
     parser.add_argument(
         "--limit",
@@ -174,7 +197,11 @@ def main() -> None:
         action="store_true",
         help="Disable cross-model Gemini cache sharing and automatic fallback rotation",
     )
-    args = parser.parse_args()
+    return parser
+
+
+def main() -> None:
+    args = build_arg_parser().parse_args()
 
     llm = LLMClient(
         model=args.model,
@@ -212,29 +239,19 @@ def main() -> None:
             except (OSError, json.JSONDecodeError):
                 pass
 
-    if args.dataset in ("all", "triplets"):
-        triplets_path = PROJECT_ROOT / "data" / "context_triplets.json"
-        triplets = json.loads(triplets_path.read_text(encoding="utf-8"))
+    selected_keys = ["triplets", "cocolofa"] if args.dataset == "all" else [args.dataset]
+    for ds_key in selected_keys:
+        spec = DATASET_SPECS[ds_key]
+        ds_path = PROJECT_ROOT / "data" / spec["filename"]
+        ds_items = json.loads(ds_path.read_text(encoding="utf-8"))
         if args.limit:
-            triplets = triplets[: args.limit]
-        t_metrics, t_preds = run_models_on_dataset(
-            triplets, llm, FALLACY_CLASSES, "Context Triplets"
+            ds_items = ds_items[: args.limit]
+        ds_metrics, ds_preds = run_models_on_dataset(
+            ds_items, llm, spec["classes"], spec["display_name"]
         )
-        all_metrics["triplets"] = t_metrics
-        all_predictions["triplets"] = t_preds
-        print_summary_table("Context Triplets Results", t_metrics, is_triplets=True)
-
-    if args.dataset in ("all", "cocolofa"):
-        cocolofa_path = PROJECT_ROOT / "data" / "cocolofa_sample.json"
-        cocolofa = json.loads(cocolofa_path.read_text(encoding="utf-8"))
-        if args.limit:
-            cocolofa = cocolofa[: args.limit]
-        c_metrics, c_preds = run_models_on_dataset(
-            cocolofa, llm, COCOLOFA_FALLACY_CLASSES, "CoCoLoFa Sample"
-        )
-        all_metrics["cocolofa"] = c_metrics
-        all_predictions["cocolofa"] = c_preds
-        print_summary_table("CoCoLoFa Sample Results", c_metrics, is_triplets=False)
+        all_metrics[ds_key] = ds_metrics
+        all_predictions[ds_key] = ds_preds
+        print_summary_table(f"{spec['display_name']} Results", ds_metrics, is_triplets=spec["is_triplets"])
 
     metrics_file = results_dir / "experiment_metrics.json"
     preds_file = results_dir / "predictions.json"
