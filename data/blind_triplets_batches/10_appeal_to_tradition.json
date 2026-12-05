@@ -1,0 +1,82 @@
+[
+  {
+    "triplet_id": "t135",
+    "fallacy_type": "Appeal to Tradition",
+    "domain": "meteorology",
+    "argument": "Our coastal weather office has logged daily barometric pressure and rainfall manually in paper ledgers alongside station gauges for seventy years, so we should maintain that manual routine instead of phasing it out.",
+    "supporting_context": "Climatologists require the continuous seventy-year manual ledger to calibrate subtle drift when electronic sensors are replaced, international archiving rules mandate multi-year parallel manual readings before any station retires legacy gauges, and coastal storm blackouts still interrupt automated telemetry twice each winter. The office occupies a renovated lighthouse keeper's annex overlooking the harbor breakwater. Annual rain-gauge funnel inspections take place every March.",
+    "undermining_context": "Dual-redundant solar weather sensors have matched manual gauge measurements within one-tenth of a millimeter for twelve consecutive years, fulfilling every international calibration standard, while manual paper entry consumes nine staff hours weekly, introduces shift-change transcription errors, and delays flood-warning uploads by forty minutes. The office occupies a renovated lighthouse keeper's annex overlooking the harbor breakwater. Annual rain-gauge funnel inspections take place every March."
+  },
+  {
+    "triplet_id": "t136",
+    "fallacy_type": "Appeal to Tradition",
+    "domain": "theater_arts",
+    "argument": "Gabe: The new operations director wants to move our seasonal subscriptions and playbills to a smartphone-only app next fall.\nIris: This repertory theater has mailed paper season subscriptions and printed playbills since 1962, and we ought to keep that system in place.",
+    "supporting_context": "Board trustees gathered in the mezzanine lounge on Tuesday evening while stagehands adjusted spotlight gels for rehearsal. Audience audits show sixty-eight percent of renewals come from patrons over seventy without smartphones who contribute half of annual ticket revenue, and the historic theater's thick stone walls block cellular signals needed for digital programs inside the hall. Intermission refreshment menus were finalized the previous week.",
+    "undermining_context": "Board trustees gathered in the mezzanine lounge on Tuesday evening while stagehands adjusted spotlight gels for rehearsal. Printing and postage expenses rose sixty percent in three years, eighty-two percent of surveyed subscribers requested instant digital ticket exchanges, and postal delays last season left four hundred subscribers without opening-week vouchers requiring manual box-office reissues. Intermission refreshment menus were finalized the previous week."
+  },
+  {
+    "triplet_id": "t137",
+    "fallacy_type": "Appeal to Tradition",
+    "domain": "agriculture",
+    "argument": "Growers on the high plateau have left every fourth barley parcel fallow in grass cover each year for two centuries, so we should keep that rotation instead of adopting continuous annual cropping.",
+    "supporting_context": "Soil cores analyzed during February's county extension clinic confirmed the shallow semi-arid plateau fields depend on that fourth-year grass fallow to rebuild root-zone moisture reserves after dry winters. The rotation also breaks cereal-root nematode cycles naturally without requiring deep-well irrigation pumps unavailable across the dry mesa.",
+    "undermining_context": "Soil cores analyzed during February's extension clinic showed nitrogen-fixing winter legume cover crops paired with no-till drills replenish soil nitrogen and moisture every single year. Adopting continuous cover-crop rotation lifts annual farm income thirty-five percent and halts the topsoil wind erosion measured on fallow strips."
+  },
+  {
+    "triplet_id": "t138",
+    "fallacy_type": "Appeal to Tradition",
+    "domain": "local_law",
+    "argument": "The county clerk's office has archived property deeds in sewn linen-paper folios alongside digital scans since 1890, so we should retain physical book binding rather than going fully paperless.",
+    "supporting_context": "State title-insurance statutes still designate the sewn linen folio as the controlling chain-of-title record during boundary disputes, and conservation reviews at March's courthouse meeting verified linen-rag books endure two centuries free of format obsolescence or ransomware lockout. Clerks shelved updated land-plat maps in Vault 2 afterward.",
+    "undermining_context": "State statutes enacted four years ago granted full legal parity to triple-redundant encrypted cloud and offline optical archives, while manual folio sewing costs ninety thousand dollars yearly and slows title searches by six business days according to March's courthouse review. Basement dampness also damaged older leather bindings. Clerks shelved updated land-plat maps in Vault 2 afterward."
+  },
+  {
+    "triplet_id": "t139",
+    "fallacy_type": "Appeal to Tradition",
+    "domain": "fisheries",
+    "argument": "Bryn: The coastal council is debating whether to let commercial skippers replace hand-hauled wooden lobster traps with automated hydraulic steel pots.\nTaro: Local harvesters have fished wooden lath traps along these coves for over a century, so we should preserve that traditional gear rule.",
+    "supporting_context": "Marine habitat studies reviewed during May's fishery hearing showed biodegradable wooden lath traps break apart within eighteen months if lost in storms, preventing ghost fishing, while their weight naturally limits crew haul volumes so lobster breeding stocks remain stable. Wharf masters inspected fuel-dock hoses before the session.",
+    "undermining_context": "Marine habitat studies reviewed during May's fishery hearing showed wooden traps splinter rapidly during rocky autumn gales, forcing skippers into costly constant repairs, while coated wire traps fitted with biodegradable escape panels eliminate ghost fishing and cut crew back injuries in half. Wharf masters inspected fuel-dock hoses before the session."
+  },
+  {
+    "triplet_id": "t140",
+    "fallacy_type": "Appeal to Tradition",
+    "domain": "education",
+    "argument": "Our conservatory has required every incoming piano student to complete two years of handwritten figured-bass harmony drills for eighty years, so the faculty should keep that core curriculum unchanged.",
+    "supporting_context": "Placement audits presented during April's accreditation review showed graduates completing handwritten figured-bass drills scored forty percent higher on sight-reading, orchestral accompaniment, and chamber improvisation auditions across major ensembles. Audition juries still test live harmonic realization directly at the keyboard. Registrars distributed fall practice-room keys Tuesday. Alumni surveys ranked figured-bass fluency as the most useful practical skill taught at the conservatory.",
+    "undermining_context": "Placement audits presented during April's accreditation review showed ninety percent of modern piano graduates enter contemporary scoring, pedagogy, and studio careers where seventeenth-century figured-bass shorthand is never used, crowding out essential ear-training and audio-production coursework. Sophomore attrition doubled over the past decade largely due to that rigid requirement. Registrars distributed fall practice-room keys Tuesday. Peer conservatories dropped mandatory figured bass ten years ago with stronger job placement."
+  },
+  {
+    "triplet_id": "t141",
+    "fallacy_type": "Appeal to Tradition",
+    "domain": "postal_services",
+    "argument": "Our mountain town has maintained staffed afternoon counter hours at the small downtown post office since 1924, so the postal service should keep that staffed counter instead of switching exclusively to automated parcel lockers.",
+    "supporting_context": "Census profiles reviewed ahead of June's town council meeting show thirty-eight percent of local residents are homebound retirees without personal internet connections or smartphones. Those households depend on staffed afternoon clerks for certified legal filings, passport renewals, and pension money orders that automated parcel lockers cannot execute.",
+    "undermining_context": "Foot-traffic tallies reviewed ahead of June's town meeting show the staffed counter averages under four walk-in visits per day—nearly all routine parcel pickups—costing seventy thousand dollars yearly in payroll. Twenty-four-hour automated lockers serve the majority of commuters who work out of town during weekday counter shifts."
+  },
+  {
+    "triplet_id": "t142",
+    "fallacy_type": "Appeal to Tradition",
+    "domain": "architecture",
+    "argument": "Masons across the valley have mortared stone village cottages with lime-sand plaster instead of modern Portland cement for three centuries, so preservation codes should keep that traditional mortar rule.",
+    "supporting_context": "Historic masonry audits reviewed at Tuesday's preservation board showed traditional lime mortar stays vapor-permeable and slightly flexible, letting moisture evaporate cleanly from soft local limestone without spalling during winter freeze-thaw cycles. Rigid Portland cement trapped moisture inside test walls, cracking original stone faces within five winters. Building inspectors updated permit fee schedules last month.",
+    "undermining_context": "Structural tests reviewed at Tuesday's preservation board showed historic unreinforced lime mortar lacks the shear strength mandated under updated seismic codes along the valley's active fault, risking total wall failure in moderate tremors. Modern breathable hydraulic-lime-pozzolan mortars match vapor permeability while tripling earthquake shear capacity and curing three times faster. Building inspectors updated permit fee schedules last month."
+  },
+  {
+    "triplet_id": "t143",
+    "fallacy_type": "Appeal to Tradition",
+    "domain": "healthcare_operations",
+    "argument": "Sadia: Hospital leaders want to replace our printed bedside clipboard shift handoffs with an electronic tablet sign-out workflow.\nErnst: Surgical wards here have run face-to-face paper clipboard handoffs at every bedside for forty years, and we ought to keep doing it that way.",
+    "supporting_context": "Patient-safety audits compiled during August's quality review found bedside verbal-and-clipboard handoffs caught twice as many subtle drain changes and dressing mismatches as hallway tablet sign-outs because nurses visually examined each patient together in real time. Wireless dead zones inside the lead-lined surgical wing frequently delay tablet chart syncing during shift changes. Clerks restocked sterile glove boxes Wednesday. Patients also reported clearer understanding of their daily recovery goals.",
+    "undermining_context": "Patient-safety audits compiled during August's quality review traced nineteen recent medication-dosing errors to illegible handwritten clipboard notes and missed allergy alerts that electronic tablets cross-check automatically against pharmacy orders. Paper handoffs added twenty-five minutes per shift without flagging overnight lab spikes to on-call physicians. Clerks restocked sterile glove boxes Wednesday. Upgraded surgical-wing wireless routers achieved full floor coverage six months ago."
+  },
+  {
+    "triplet_id": "t144",
+    "fallacy_type": "Appeal to Tradition",
+    "domain": "library_science",
+    "argument": "The university archive has preserved its wooden drawer card catalog alongside the online search portal since 1955, so trustees should retain the physical drawers instead of retiring them.",
+    "supporting_context": "Archival inventories presented ahead of October's senate meeting confirmed nearly forty thousand pre-1940 rare pamphlets, handwritten marginalia records, and local-history ephemera have never been entered into the online database. Until multi-year digitization funding arrives, the wooden card drawers remain the sole subject index to those collections.",
+    "undermining_context": "Archival inventories presented ahead of October's senate meeting confirmed every catalog card was fully digitized and cross-checked inside the online portal seven years ago, with no cards added since 2012. Keeping the bulky wooden cabinets consumes scarce reading-room floor space and directs students to obsolete shelf numbers."
+  }
+]

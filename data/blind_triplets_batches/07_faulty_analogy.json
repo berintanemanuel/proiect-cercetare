@@ -1,0 +1,82 @@
+[
+  {
+    "triplet_id": "t105",
+    "fallacy_type": "Faulty Analogy",
+    "domain": "renewable_energy",
+    "argument": "Installing floating solar arrays on the Millbrook irrigation reservoir cut water evaporation by a third while powering two pump stations, so covering our municipal reservoir at Cedar Basin will deliver comparable savings.",
+    "supporting_context": "Cedar Basin and Millbrook occupy the same arid valley at matching elevation, receive nearly identical annual solar irradiance, and hold shallow, calm surface water with wind-driven evaporation rates within four percent of each other while feeding twin electric pump houses. Utility engineers photographed both spillways during the April inspection tour. Municipal offices closed early on Friday for staff CPR training.",
+    "undermining_context": "Cedar Basin sits in a shaded granite canyon subject to winter ice-heave that fractures anchored pontoons, while Millbrook is shallow and ice-free; drinking-water rules at Cedar Basin also bar synthetic floats and mandate open helicopter-tanker lanes. Utility engineers photographed both spillways during the April inspection tour. Municipal offices closed early on Friday for staff CPR training."
+  },
+  {
+    "triplet_id": "t106",
+    "fallacy_type": "Faulty Analogy",
+    "domain": "library_science",
+    "argument": "Naomi: The trustees asked whether removing late fees will recover overdue holdings at our central branch.\nGraham: When the Greenwood public library eliminated overdue fines, book return rates rose twenty percent, so ending fines here should bring our overdue materials back too.",
+    "supporting_context": "The library board reviewed circulation summaries in the second-floor reference room while roofers repaired gutter flashing outside. Both districts serve mid-sized commuter towns with comparable median incomes, twenty-one-day loan limits, and automatic card freezes at thirty days overdue, where patron surveys identified fear of accumulated fines as the chief barrier to returns. Bookmobile routes are scheduled for annual tire rotation next Wednesday.",
+    "undermining_context": "The library board reviewed circulation summaries in the second-floor reference room while roofers repaired gutter flashing outside. Greenwood serves settled commuter families whose overdue books were held back mainly by accumulated late fees, while our central branch sits beside a university corridor where circulation audits show eighty percent of unreturned books belong to transient students who moved out of state. Bookmobile routes are scheduled for annual tire rotation next Wednesday."
+  },
+  {
+    "triplet_id": "t107",
+    "fallacy_type": "Faulty Analogy",
+    "domain": "architecture",
+    "argument": "Mounting exterior wooden louver shutters across the south wing of the Seville civic hall cut summer cooling electricity by a third, so adding those shutters to our municipal archive will deliver comparable cooling savings.",
+    "supporting_context": "Both structures feature broad unshaded south-facing single-pane glass facades exposed to high afternoon solar gain in dry sunny climates with similar summer peak temperatures. Mechanical audits filed during June's facility review confirmed solar heat through south glazing accounts for seventy percent of our municipal archive's summer cooling load.",
+    "undermining_context": "Seville's civic hall sits behind wide south glazing exposed to intense afternoon sun, whereas our municipal archive is a windowless concrete vault built into a cool north-facing slope. Energy audits filed during June's facility review showed server racks and dehumidification coils generate ninety percent of the archive's cooling load."
+  },
+  {
+    "triplet_id": "t108",
+    "fallacy_type": "Faulty Analogy",
+    "domain": "rail_transport",
+    "argument": "Replacing locomotives on the North Shore commuter corridor with lighter articulated diesel railcars cut annual fuel bills by twenty-eight percent, so deploying those railcars on the mountain timber line should yield matching fuel savings.",
+    "supporting_context": "Engineering specs compared during March's fleet review show both branches span forty-mile single-track runs with mild two-percent grades, similar station spacing, and peak haul weights well inside the articulated railcar's efficient torque band. Maintenance shops at both yards share standard fueling manifolds. Crew timetables for spring were issued Friday.",
+    "undermining_context": "Engineering specs compared during March's fleet review show the North Shore operates on flat coastal grades with light commuter coaches, while the mountain timber line climbs steady six-percent switchbacks hauling heavy log flats that force lightweight articulated engines into continuous high-throttle burn. Maintenance shops at both yards share standard fueling manifolds. Crew timetables for spring were issued Friday."
+  },
+  {
+    "triplet_id": "t109",
+    "fallacy_type": "Faulty Analogy",
+    "domain": "urban_planning",
+    "argument": "Nolan: The council wants to know whether widening Cedar Parkway by two lanes will clear morning commuter congestion.\nHana: Adding two travel lanes along the rural Route 9 bypass cleared morning backups within a month, so widening Cedar Parkway should relieve our commute bottlenecks too.",
+    "supporting_context": "Regional traffic models presented at Thursday's mobility workshop show Cedar Parkway, like the Route 9 bypass, feeds directly into an uncongested six-lane interstate interchange without intersecting cross streets. Current morning backups arise strictly from merging queues at one narrow two-lane bridge span. Council clerks uploaded the traffic slides to the public docket.",
+    "undermining_context": "The rural Route 9 bypass emptied onto a wide interstate interchange without traffic signals, while Cedar Parkway feeds directly into three narrow one-lane downtown streets governed by synchronized pedestrian crossings. Traffic models presented at Thursday's mobility workshop confirm widening the parkway simply packs extra vehicles into the identical downstream intersection bottleneck. Council clerks uploaded the traffic slides to the public docket."
+  },
+  {
+    "triplet_id": "t110",
+    "fallacy_type": "Faulty Analogy",
+    "domain": "botany",
+    "argument": "Seeding drought-hardy coastal sagebrush stabilized eroding bluffs along the Arroyo Seco highway embankment within two growing seasons, so planting that same sagebrush across the quarry tailings slope should halt erosion there as well.",
+    "supporting_context": "Soil surveys completed ahead of autumn reclamation confirmed both the Arroyo Seco embankment and the quarry slope consist of coarse neutral-pH sandstone gravel receiving twelve inches of winter rain. Both slopes face full southern sun with moderate drainage gradients suited to deep sagebrush taproots. Parks staff ordered hydroseeding hoses from the county yard. Botanists also verified matching root-zone soil fungi on both sites.",
+    "undermining_context": "Soil surveys completed ahead of autumn reclamation showed the Arroyo Seco bluff consists of neutral, calcium-rich sandstone gravel receiving coastal fog moisture, while the quarry tailings consist of acidic sulfidic crushed granite devoid of organic matter inside an arid rain shadow. Parks staff ordered hydroseeding hoses from the county yard. Germination trials confirmed coastal sagebrush seedlings die within three weeks in acidic mine tailings."
+  },
+  {
+    "triplet_id": "t111",
+    "fallacy_type": "Faulty Analogy",
+    "domain": "food_science",
+    "argument": "Substituting concentrated date syrup for refined sugar kept our bakery's dense molasses gingerbread moist for five extra days, so swapping in date syrup for our meringue sponge cakes will extend their shelf life similarly.",
+    "supporting_context": "Test-kitchen trials logged during May's recipe review showed our bakery's modified sponge batter relies on oil emulsions and starch humectants rather than dry sugar-crystal foams. Those water-binding properties match the dense gingerbread crumb matrix where liquid date syrup slowed staling for five extra days without weakening texture.",
+    "undermining_context": "Dense molasses gingerbread holds moisture inside a heavy flour-and-fat crumb tolerant of liquid syrups, and meringue sponge cakes depend on dry crystalline sucrose to stabilize whipped egg-white air cells. May's test-kitchen trials showed liquid date syrup collapses sponge foam height and triggers rapid weeping within twenty-four hours."
+  },
+  {
+    "triplet_id": "t112",
+    "fallacy_type": "Faulty Analogy",
+    "domain": "sports_analytics",
+    "argument": "Installing an aggressive full-court pressing defense raised the college basketball team's win rate by twenty percent last winter, so adopting a continuous full-field press for our varsity soccer midfield should produce comparable wins.",
+    "supporting_context": "Coaching analysts reviewing spring match telemetry noted our regional soccer conference adopted rolling unlimited substitutions, allowing fresh midfielders to cycle every ten minutes. Our roster matches the basketball squad's top-decile sprint-recovery endurance against opponents prone to backfield turnovers. Match officials inspected south pitch turf markers Monday morning.",
+    "undermining_context": "College basketball permits unlimited substitutions across a compact ninety-four-foot court with short shot clocks. Varsity soccer enforces a three-substitution limit across a hundred-twenty-yard pitch where continuous high pressing exhausts midfielders by minute sixty and exposes wide counterattack lanes. Match officials inspected south pitch turf markers Monday morning."
+  },
+  {
+    "triplet_id": "t113",
+    "fallacy_type": "Faulty Analogy",
+    "domain": "emergency_services",
+    "argument": "Bram: Should our fire district adopt the cellular pager app that lowered volunteer response times in Brookhaven?\nSelena: Moving to mobile app dispatch shaved four minutes off Brookhaven's response times, so adopting that system in our mountain district should cut our response times too.",
+    "supporting_context": "Both Brookhaven and our mountain district run comparable twenty-five-volunteer rosters living within three miles of highway stations with steady dual-carrier cellular reception along every valley road. Both districts previously suffered four-minute relay lags on legacy tone pagers before confirming crew counts. Chiefs tested spare siren batteries during Tuesday's regional drill. Drive-test logs showed ninety-nine percent cellular continuity across our district.",
+    "undermining_context": "Brookhaven is a compact flat town with dense cellular towers and volunteers living five minutes from the firehouse, while our mountain district spans deep granite canyons with extensive cellular dead zones and winding rural roads. Chiefs tested spare siren batteries during Tuesday's regional drill. Field trials showed mobile alerts failed to reach half of on-call mountain volunteers inside canyon valleys where VHF mountaintop repeaters operate reliably."
+  },
+  {
+    "triplet_id": "t114",
+    "fallacy_type": "Faulty Analogy",
+    "domain": "hospitality",
+    "argument": "Replacing buffet chafing dishes with cooked-to-order breakfast plates cut food waste in half at our boutique vineyard lodge, so dropping the breakfast buffet at our airport convention hotel will deliver similar waste reductions.",
+    "supporting_context": "Kitchen audits reviewed before May's operations meeting confirmed both properties serve steady, staggered morning dining flows of roughly sixty guests per hour with equivalent short-order grill lines and overlapping pantry prep. Switching to plated breakfast orders matches kitchen capacity and guest pacing equally well at the airport hotel.",
+    "undermining_context": "The thirty-room vineyard lodge serves unhurried leisure travelers trickling in over three hours; the six-hundred-room airport convention hotel absorbs surges of four hundred conference attendees inside a forty-five-minute gap before morning sessions. May's kitchen audits showed plated orders bottleneck grills and increase pre-portioned discards during convention rushes."
+  }
+]

@@ -1,0 +1,82 @@
+[
+  {
+    "triplet_id": "t45",
+    "fallacy_type": "Appeal to Authority",
+    "domain": "maritime_shipping",
+    "argument": "Captain Hendrik Lindholm recommended routing the cargo vessel into dry dock for full hull plating replacement before the winter crossing, so the shipping company should approve the overhaul this week.",
+    "supporting_context": "Lindholm is a certified ice-class marine surveyor with twenty-two years on the Nordic Classification Board who personally ran ultrasonic gauge scans across the vessel's lower plates and matched his recommendation to binding winter hull-thickness standards. He holds no commercial affiliation with any shipyard bidding on the repair. The vessel arrived at Pier 9 on Tuesday evening after a routine customs clearance in light rain.",
+    "undermining_context": "Lindholm commanded summer river ferries until retiring in 2004, holds no ocean hull-surveyor license, and collects a five-percent brokerage commission from the dry-dock contractor seeking the overhaul order. Three accredited naval architects who completed ultrasonic thickness scans on the vessel certified the hull plates for two additional winter seasons. The vessel arrived at Pier 9 on Tuesday evening after a routine customs clearance in light rain."
+  },
+  {
+    "triplet_id": "t46",
+    "fallacy_type": "Appeal to Authority",
+    "domain": "museum_conservation",
+    "argument": "Claire: Are you comfortable switching the seventeenth-century tapestry hall to the new high-output LED fixtures?\nDavid: Professor Nadia Solis reviewed the fixture proposal and said the spectrum is safe for dyed wool, so we should go ahead with the installation.",
+    "supporting_context": "The museum's lighting committee met in the West Wing reading room on Thursday morning while gallery floors were being waxed. Solis directs the National Textile Conservation Laboratory, has published twelve peer-reviewed photometric aging studies on historical wool dyes, and ran accelerated fade trials on the fixtures confirming compliance with international museum lux limits. Maintenance staff scheduled fixture deliveries for the first Monday of November.",
+    "undermining_context": "The museum's lighting committee met in the West Wing reading room on Thursday morning while gallery floors were being waxed. Solis teaches twentieth-century architectural history with no materials-science training, serves on the paid advisory board of the LED supplier, and issued her endorsement without inspecting the textile conservators' report flagging rapid blue-dye fading under the bulbs. Maintenance staff scheduled fixture deliveries for the first Monday of November."
+  },
+  {
+    "triplet_id": "t47",
+    "fallacy_type": "Appeal to Authority",
+    "domain": "pharmacology",
+    "argument": "The Regional Pharmacy Standards Council published a white paper stating that extended-release tablets remain stable in unrefrigerated clinic cabinets for six months, so our rural clinics can store them on standard shelves.",
+    "supporting_context": "Accredited pharmacologists on the statutory council conducted six-month accelerated thermal-stability assays under ambient clinic temperatures, aligning with national pharmacopeia monographs, before releasing the report at the autumn formulary conference. Neither the council nor its participating laboratories receive funding, grants, or consulting fees from pharmaceutical manufacturers.",
+    "undermining_context": "The council is an industry-funded trade group staffed by packaging lobbyists rather than pharmacologists, and its report omitted thermal-degradation assays on the tablet coating. National pharmacopeia monographs and two state health labs recorded a forty-percent potency drop after six weeks at room temperature, a result noted at the autumn formulary conference."
+  },
+  {
+    "triplet_id": "t48",
+    "fallacy_type": "Appeal to Authority",
+    "domain": "archaeology",
+    "argument": "Dr. Martin Alvarez concluded that the sandstone reliefs unearthed beside the aqueduct come from the third-century Roman garrison rather than a medieval workshop, so the catalog should list them as Roman artifacts.",
+    "supporting_context": "Alvarez holds a university chair in provincial Roman epigraphy and spent fifteen field seasons cataloging masonry marks along the river valley, including last summer's dig near the old mill road. Before issuing his attribution, he ran mortar petrography and chisel-profile tests alongside three regional archaeologists who concurred on the third-century date. Museum curators reserved two display cases in Hall C for the reliefs.",
+    "undermining_context": "Alvarez earned his doctorate in nineteenth-century agricultural economics and visited the aqueduct trench for twenty minutes during last summer's public open house near the old mill road. He based his attribution on one snapshot without mortar analysis, while three excavation archaeologists who tested the lime plaster and chisel profiles dated the reliefs to a twelfth-century abbey workshop. Museum curators reserved two display cases in Hall C for the reliefs."
+  },
+  {
+    "triplet_id": "t49",
+    "fallacy_type": "Appeal to Authority",
+    "domain": "renewable_energy",
+    "argument": "Sonia: Should the cooperative buy those helical rooftop turbines for all six grain elevators?\nTrevor: The Northwind Turbine Advisory Panel issued a technical brief projecting a four-year payback in prairie wind corridors, so the board ought to sign the order.",
+    "supporting_context": "The advisory panel is an independent consortium of agricultural extension engineers who metered twelve identical helical installations across neighboring prairie counties for five full winters before releasing their brief during the January energy summit. Their calculations accounted for icing downtime, inverter efficiency, and gearbox servicing, matching utility-interconnection benchmarks for four-year payback. Cooperative clerks archived the vendor warranties in Folder B.",
+    "undermining_context": "The advisory panel is a marketing committee funded solely by three helical-turbine distributors, and its brief extrapolated peak wind-tunnel ratings without winter field metering ahead of the January energy summit. State university wind-engineering audits of neighboring prairie elevators showed icing losses and inverter limits stretching actual payback beyond nineteen years. Cooperative clerks archived the vendor warranties in Folder B."
+  },
+  {
+    "triplet_id": "t50",
+    "fallacy_type": "Appeal to Authority",
+    "domain": "rail_transport",
+    "argument": "The Meridian Infrastructure Report concluded that timber crossties along the south freight branch can bear heavier axle loads without replacing the ballast bed, so dispatch should clear the heavier grain cars next month.",
+    "supporting_context": "Compiled in March by a licensed geotechnical engineering firm with no financial ties to the rail operator, the Meridian report gathered ground-penetrating radar profiles across all forty-two miles of the branch line. Its engineers measured wet-season subgrade deflection under simulated heavy-axle passes according to federal track manuals. Rail dispatchers reviewed the binder during Tuesday's corridor scheduling session. Two independent track consultants checked the same radar logs and endorsed the ballast rating.",
+    "undermining_context": "Commissioned by an investment group seeking to cut capital expenses before selling the freight line, the Meridian report relied on desktop soil maps from 1984 without running deflection tests or ballast core samples. Rail dispatchers reviewed the binder during Tuesday's corridor scheduling session. Federal rail-safety inspectors who probed the subgrade last month found waterlogged clay pockets unable to support heavier axle loads. Both regional track engineers recommended full ballast renewal before raising weights."
+  },
+  {
+    "triplet_id": "t51",
+    "fallacy_type": "Appeal to Authority",
+    "domain": "aviation_logistics",
+    "argument": "Guidance from the Intermodal Air Cargo Bureau states that lithium battery pallets may be loaded beside chilled produce compartments using standard fiberboard dividers, so our freight handlers can adopt that layout.",
+    "supporting_context": "The bureau is the statutory civil-aviation hazmat regulator, whose fire-suppression engineers validated the fiberboard-divider specification through full-scale thermal-runaway chamber burns documented in the spring freight circular. Both international cargo-airline safety boards adopted the identical separation rule after inspecting the recorded chamber temperature logs and heat-flux profiles.",
+    "undermining_context": "The bureau is a voluntary customs-brokerage association that drafts tariff schedules rather than aviation fire-safety rules, and its spring freight circular reprinted an unverified packaging brochure. Civil-aviation hazmat regulators and aircraft fire engineers bar storing lithium pallets beside chilled holds without certified containment containers due to rapid thermal-runaway spread."
+  },
+  {
+    "triplet_id": "t52",
+    "fallacy_type": "Appeal to Authority",
+    "domain": "urban_planning",
+    "argument": "Helen Takahashi told the planning committee that turning the central boulevard into a pedestrian-only mall will raise ground-floor retail sales by twenty-five percent, so the council should approve the street closure.",
+    "supporting_context": "Takahashi spent eighteen years as chief commercial economist for three mid-sized municipal redevelopment agencies, publishing audited sales-tax studies across nine comparable downtown pedestrian conversions before Tuesday's civic-hall hearing. Her twenty-five-percent projection incorporates local pedestrian counts, bus-stop proximity, and storefront vacancy logs reviewed without dispute by the chamber's retail analysts. Committee clerks circulated printed parcel maps at the start of the session.",
+    "undermining_context": "Takahashi owns an architectural paving firm bidding on the granite-plaza contract and previously managed suburban golf estates rather than downtown retail corridors before speaking at Tuesday's civic-hall hearing. Her twenty-five-percent estimate came from a resort-town promotional brochure, while the city's commercial economists projected an eight-percent drop from lost delivery-curb access and sparse transit links. Committee clerks circulated printed parcel maps at the start of the session."
+  },
+  {
+    "triplet_id": "t53",
+    "fallacy_type": "Appeal to Authority",
+    "domain": "food_science",
+    "argument": "Kenji: Are we dropping the cold high-pressure pasteurization step from our wholesale bottled apple cider line?\nPaula: The Regional Beverage Safety Board's bulletin says unfiltered refrigerated cider stays free of pathogens for twenty-one days at grocery temperatures, so we can skip that treatment.",
+    "supporting_context": "The safety board consists of state food microbiologists who ran pathogen-challenge inoculations across forty orchard cider lots held at retail display temperatures before issuing the bulletin at the October growers' meeting. Their protocols tested acid-tolerant E. coli strains and matched federal juice-hazard guidance for orchards meeting strict wash-water sanitation standards. Bottling supervisors filed the bulletin in the autumn quality log. Our orchard passes those weekly wash-water audits consistently.",
+    "undermining_context": "The safety board is a voluntary cider-tourism guild run by tasting-room owners without food-microbiology training, and its October bulletin cited informal shelf-life anecdotes instead of pathogen-challenge tests. Bottling supervisors filed the bulletin in the autumn quality log. State food microbiologists report that acid-tolerant E. coli survives beyond twenty-one days in untreated refrigerated cider. Federal juice regulations mandate a validated pathogen-reduction step for every wholesale grocery cider lot."
+  },
+  {
+    "triplet_id": "t54",
+    "fallacy_type": "Appeal to Authority",
+    "domain": "mining_geology",
+    "argument": "Dr. Samuel Osei assured county commissioners that the proposed tailings pond liner will prevent sulfate seepage into the downstream aquifer for fifty years, so the county should issue the extraction permit.",
+    "supporting_context": "Osei is a state-licensed hydrogeologist with twenty-five years auditing mine containment facilities who ran core permeability tests on the local clay bed and modeled fifty-year leachate migration alongside the geological survey's review team during the April permitting docket. He holds no equity shares or consulting retainers with the mining company.",
+    "undermining_context": "Osei is a retired corporate finance professor whose advisory firm collects an annual retainer from the mining operator, and he signed his assurance letter during the April permitting docket without examining the site borehole logs. State hydrogeologists who tested the fractured limestone beneath the tailings basin documented sulfate pathways reaching the aquifer within five years."
+  }
+]

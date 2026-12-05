@@ -66,21 +66,34 @@ def test_taxonomy_bijection_and_normalizers():
 
 
 def test_datasets_integrity_and_balance():
-    """Verify context_triplets.json (132 items) and cocolofa_sample.json (200 items)."""
+    """Verify context_triplets.json (462 items: original_v1 + blind_v2) and cocolofa_sample.json (200 items)."""
     triplets_path = PROJECT_ROOT / "data" / "context_triplets.json"
     cocolofa_path = PROJECT_ROOT / "data" / "cocolofa_sample.json"
 
     triplets = json.loads(triplets_path.read_text(encoding="utf-8"))
-    assert len(triplets) == 132
+    assert len(triplets) == 462
+    assert len({t["id"] for t in triplets}) == 462
     assert Counter(t["condition"] for t in triplets) == {
-        "bare": 44,
-        "supporting": 44,
-        "undermining": 44,
+        "bare": 154,
+        "supporting": 154,
+        "undermining": 154,
+    }
+    assert Counter(t["split"] for t in triplets) == {
+        "original_v1": 132,
+        "blind_v2": 330,
     }
 
     undermining_counts = Counter(t["true_label"] for t in triplets if t["condition"] == "undermining")
+    v1_und = Counter(
+        t["true_label"] for t in triplets if t["condition"] == "undermining" and t["split"] == "original_v1"
+    )
+    v2_und = Counter(
+        t["true_label"] for t in triplets if t["condition"] == "undermining" and t["split"] == "blind_v2"
+    )
     for cls in FALLACY_CLASSES:
-        assert undermining_counts[cls] == 4
+        assert undermining_counts[cls] == 14
+        assert v1_und[cls] == 4
+        assert v2_und[cls] == 10
 
     cocolofa = json.loads(cocolofa_path.read_text(encoding="utf-8"))
     assert len(cocolofa) == 200
@@ -1049,6 +1062,98 @@ def test_run_models_on_dataset_logs_inference_stats_and_fallback(tmp_path: Path)
     assert metrics_by_model["VBC"]["inference_stats"]["calls_per_item"] == 2.0
     assert metrics_by_model["VBC"]["inference_stats"]["wall_time_s"] >= 0.0
     assert metrics_by_model["VBC"]["warrant_fallback_count"] == 1
+
+
+def test_merge_blind_triplets_validation_expansion_and_idempotency(tmp_path: Path):
+    """Verify blind triplet merge expands compact records, tags splits, rejects duplicates, and is idempotent."""
+    from scripts.merge_blind_triplets import merge_blind_triplets, validate_and_expand_blind_triplets
+
+    # 1. Existing v1 triplet without 'split' key
+    v1_items = [
+        {
+            "id": "t01_bare",
+            "triplet_id": "t01",
+            "condition": "bare",
+            "scheme_id": "authority_citation",
+            "fallacy_type": "Appeal to Authority",
+            "domain": "nutrition",
+            "argument": "Arg 1",
+            "context": "",
+            "true_label": "Not Enough Context",
+        },
+        {
+            "id": "t01_supporting",
+            "triplet_id": "t01",
+            "condition": "supporting",
+            "scheme_id": "authority_citation",
+            "fallacy_type": "Appeal to Authority",
+            "domain": "nutrition",
+            "argument": "Arg 1",
+            "context": "Support 1",
+            "true_label": "Valid",
+        },
+        {
+            "id": "t01_undermining",
+            "triplet_id": "t01",
+            "condition": "undermining",
+            "scheme_id": "authority_citation",
+            "fallacy_type": "Appeal to Authority",
+            "domain": "nutrition",
+            "argument": "Arg 1",
+            "context": "Undermine 1",
+            "true_label": "Appeal to Authority",
+        },
+    ]
+    triplets_file = tmp_path / "context_triplets.json"
+    triplets_file.write_text(json.dumps(v1_items, indent=2), encoding="utf-8")
+
+    # 2. Blind batch folder with compact triplet record
+    batch_dir = tmp_path / "batches"
+    batch_dir.mkdir()
+    blind_record = [
+        {
+            "triplet_id": "t45",
+            "fallacy_type": "False Cause",
+            "domain": "public_utilities",
+            "argument": "After switching treatment, leaks doubled.",
+            "supporting_context": "Lab tests showed chemical pitting from the new treatment.",
+            "undermining_context": "Line pressure jumped twenty-five psi the same week causing fatigue cracks.",
+        }
+    ]
+    (batch_dir / "06_false_cause.json").write_text(json.dumps(blind_record, indent=2), encoding="utf-8")
+
+    # 3. Merge tags original_v1 + expands blind_v2 with mapped scheme_id
+    summary1 = merge_blind_triplets(triplets_file, batch_dir)
+    merged = json.loads(triplets_file.read_text(encoding="utf-8"))
+    assert len(merged) == 6
+    assert summary1["original_v1_triplets"] == 1
+    assert summary1["blind_v2_triplets"] == 1
+    assert [m["split"] for m in merged] == [
+        "original_v1",
+        "original_v1",
+        "original_v1",
+        "blind_v2",
+        "blind_v2",
+        "blind_v2",
+    ]
+    t45_items = [m for m in merged if m["triplet_id"] == "t45"]
+    assert [m["id"] for m in t45_items] == ["t45_bare", "t45_supporting", "t45_undermining"]
+    assert all(m["scheme_id"] == "causal_claim" for m in t45_items)
+    assert [m["true_label"] for m in t45_items] == ["Not Enough Context", "Valid", "False Cause"]
+    assert t45_items[0]["context"] == ""
+
+    # 4. Re-running merge is idempotent (does not duplicate blind_v2)
+    merge_blind_triplets(triplets_file, batch_dir)
+    merged_again = json.loads(triplets_file.read_text(encoding="utf-8"))
+    assert len(merged_again) == 6
+
+    # 5. Rejects colliding triplet_id or unknown fallacy_type
+    with pytest.raises(ValueError, match="already exists"):
+        validate_and_expand_blind_triplets(blind_record, existing_triplet_ids={"t45"})
+    bad_cls = [dict(blind_record[0], triplet_id="t46", fallacy_type="Bogus Fallacy")]
+    with pytest.raises(ValueError, match="Unknown fallacy_type"):
+        validate_and_expand_blind_triplets(bad_cls)
+
 
 
 

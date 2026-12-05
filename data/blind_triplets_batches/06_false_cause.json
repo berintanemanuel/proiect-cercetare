@@ -1,0 +1,82 @@
+[
+  {
+    "triplet_id": "t95",
+    "fallacy_type": "False Cause",
+    "domain": "public_utilities",
+    "argument": "Ever since the water district switched to the chloramine disinfectant in April, residential pinhole pipe leaks across Oakridge have doubled, so the new treatment formula must be corroding neighborhood plumbing.",
+    "supporting_context": "Water district clerks archived quarterly repair invoices from Oakridge in Binder 14 at the municipal annex. Metallurgical lab analyses of eighteen failed Oakridge copper pipes found chemical pitting produced by chloramine reacting with the district's unbuffered low-pH well water, while matching homes on free-chlorine mains experienced unchanged leak rates. Meter readers finished inspecting neighborhood hydrants on Friday afternoon.",
+    "undermining_context": "Water district clerks archived quarterly repair invoices from Oakridge in Binder 14 at the municipal annex. That same April week, operators raised booster-station line pressure by twenty-five pounds per square inch for a new hillside subdivision, and lab cutouts of eighteen failed pipes showed mechanical pressure-fatigue fractures with intact interior walls and no chemical pitting. Meter readers finished inspecting neighborhood hydrants on Friday afternoon."
+  },
+  {
+    "triplet_id": "t96",
+    "fallacy_type": "False Cause",
+    "domain": "sports_analytics",
+    "argument": "Tessa: Did the new compression sleeves make a difference for our relay squad this track season?\nVictor: Our sprinters posted noticeably faster split times right after adopting the sleeves in March, so the compression gear is giving them a real speed advantage.",
+    "supporting_context": "The athletic department booked the municipal stadium through May, with timing gates calibrated by meet officials before each Saturday session. Eight varsity sprinters ran the 4x100 relay across fourteen outdoor competitions this spring. In a crossover trial alternating sleeved and unsleeved races under matched wind, track, and rest conditions, the same athletes consistently shaved twelve hundredths of a second off splits while wearing the sleeves.",
+    "undermining_context": "The athletic department booked the municipal stadium through May, with timing gates calibrated by meet officials before each Saturday session. Eight varsity sprinters ran the 4x100 relay across fourteen outdoor competitions this spring. In early March, coaches simultaneously shifted the entire squad to intensive block-start drills on a newly resurfaced polyurethane track, and four reserve sprinters following the same program without sleeves recorded identical split-time gains."
+  },
+  {
+    "triplet_id": "t97",
+    "fallacy_type": "False Cause",
+    "domain": "agriculture",
+    "argument": "Ever since the county seeded wildflower buffer strips along the north barley fields in May, aphid counts on the barley fell by half, so the wildflowers are keeping the pest population down.",
+    "supporting_context": "Entomologists tracking paired sticky traps through summer documented dense hoverfly and ladybird colonies breeding inside the wildflower strips and preying directly on north-field aphids during June's extension survey. Untreated south fields planted with identical barley seed on the same May week experienced unchanged high aphid densities.",
+    "undermining_context": "During the exact May week the buffer strips were seeded, three consecutive nights of unseasonable frost killed overwintering aphid eggs across the valley ahead of June's extension survey. South barley fields with no wildflower strips recorded the identical fifty-percent drop in aphid counts on paired sticky traps."
+  },
+  {
+    "triplet_id": "t98",
+    "fallacy_type": "False Cause",
+    "domain": "healthcare_operations",
+    "argument": "Hospital wards stocking the highest number of portable oxygen concentrators consistently post the highest thirty-day readmission rates, so relying on those portable units is impairing patient recovery.",
+    "supporting_context": "Biomedical inspections across twelve wards during autumn audits revealed that the hospital's aging portable concentrators delivered erratic oxygen purity during overnight battery cycles, causing silent hypoxia episodes that sent discharged patients back to emergency care. Wards using calibrated wall-flow units for patients of matched diagnostic severity logged half the readmission rate. Supply clerks updated equipment barcodes in October.",
+    "undermining_context": "Hospital intake rules route patients with advanced end-stage pulmonary disease—who carry inherently elevated thirty-day readmission risk—specifically onto step-down wards stocked with extra portable oxygen concentrators for mobility therapy. Readmission rates for moderate-risk patients assigned the identical portable concentrators matched wall-flow units across all twelve wards during autumn audits. Supply clerks updated equipment barcodes in October."
+  },
+  {
+    "triplet_id": "t99",
+    "fallacy_type": "False Cause",
+    "domain": "municipal_transit",
+    "argument": "Toby: Did installing those flashing solar crosswalk beacons at Maple and Fourth reduce pedestrian near-misses?\nIngrid: Near-misses at Maple and Fourth fell sixty percent in the six months after we mounted the beacons, so the flashing lights are making drivers yield.",
+    "supporting_context": "Traffic engineers mounted beacons on a staggered schedule across ten comparable arterial crossings while compiling video counts for June's safety review. Driver yielding rose immediately at Maple and Fourth upon activation—with braking distances lengthening forty feet—while six unequipped control intersections carrying identical traffic volume logged unchanged near-miss rates. Public works repainted nearby curb stencils in May.",
+    "undermining_context": "The beacons went live the same week an adjacent middle school closed for summer renovation and moved 600 daily foot crossings to a temporary campus two miles away, as noted in June's safety review. Video logs confirmed that driver yielding percentages per crossing pedestrian stayed unchanged before and after beacon installation. Public works repainted nearby curb stencils in May."
+  },
+  {
+    "triplet_id": "t100",
+    "fallacy_type": "False Cause",
+    "domain": "manufacturing",
+    "argument": "Right after the bottling plant switched to recycled glass jars in February, conveyor line stoppages jumped thirty percent, so the recycled glass is jamming our high-speed fillers.",
+    "supporting_context": "Packaging engineers reviewed high-speed video from Line 2 during March's operations audit and measured slight oval wall-thickness variance in the recycled glass molds snagging star-wheel guide rails. Running virgin glass jars on the identical line during alternating Tuesday shifts stopped the jams immediately. Supervisors posted shift handoff times on the shop-floor whiteboard. Micrometer checks showed the recycled batch exceeded filler-neck tolerances by two millimeters.",
+    "undermining_context": "On the same February morning recycled jars reached Line 2, technicians raised conveyor belt speed by twenty percent for a grocery promotion while skipping star-wheel tension recalibration. High-speed video from March's operations audit showed virgin glass jars jamming at the identical elevated rate whenever run at the faster speed. Supervisors posted shift handoff times on the shop-floor whiteboard. Micrometer checks showed the recycled jars matched virgin dimensions within tolerance."
+  },
+  {
+    "triplet_id": "t101",
+    "fallacy_type": "False Cause",
+    "domain": "meteorology",
+    "argument": "Since the mountain ski resort doubled its snowmaking cannon hours in December, downstream valley fog advisories climbed forty percent, so artificial snowplumes are blanketing the valley in winter fog.",
+    "supporting_context": "Atmospheric radiosondes launched during January weather surveys tracked humid air plumes from the resort's snow cannons draining down the narrow canyon on calm nights and condensing into valley freezing fog. Neighboring valleys lacking snowmaking equipment under the same regional air mass remained clear throughout January.",
+    "undermining_context": "January meteorological logs recorded a prolonged Pacific temperature inversion trapping warm moist air across all six regional river basins throughout early winter. Three neighboring valleys forty miles away with no ski resorts or snowmaking cannons recorded the identical forty-percent climb in December and January fog advisories."
+  },
+  {
+    "triplet_id": "t102",
+    "fallacy_type": "False Cause",
+    "domain": "hospitality",
+    "argument": "Guest rooms booked through the hotel's late-night mobile check-in service generate twice as many housekeeping complaint tickets, so automated mobile check-in is causing room-preparation oversights.",
+    "supporting_context": "Operations logs reviewed before Friday's manager huddle showed the mobile check-in software bypassed the front-desk inspection hold flag, repeatedly assigning rooms whose evening turnover checklists had not been signed off by floor supervisors. Late-arriving guests checked in manually at the front desk—where clerks confirmed supervisor sign-offs—filed half as many housekeeping tickets. Desk printers received routine toner refills that afternoon.",
+    "undermining_context": "Operations logs reviewed before Friday's manager huddle showed late-night mobile check-in is used heavily by delayed flight passengers arriving after midnight who spot minor HVAC or noise quirks and file tickets directly through the same phone app. Blind room audits found mobile-assigned and desk-assigned rooms held identical pre-arrival cleanliness scores. Desk printers received routine toner refills that afternoon."
+  },
+  {
+    "triplet_id": "t103",
+    "fallacy_type": "False Cause",
+    "domain": "forestry",
+    "argument": "Kieran: Did opening the gravel firebreak road along the west ridge slow seasonal elk migration?\nMargo: GPS collars showed elk herds crossing the west ridge three weeks later once the gravel road opened, so vehicle noise along the firebreak is delaying their migration.",
+    "supporting_context": "Biologists matched acoustic-logger logs against hourly GPS pings from forty collared elk across the west ridge and a parallel undisturbed east ridge during October's wildlife review. Herds approached within two hundred meters of the road on schedule, retreating whenever maintenance trucks passed, while east-ridge herds crossed on normal dates. Assistants filed collar battery logs in Cabin 2. Locking the access gate for one test week restored crossings within forty-eight hours.",
+    "undermining_context": "Regional weather stations reviewed during October's wildlife check recorded unseasonably warm temperatures delaying high-altitude snowpack across the entire range by three weeks, keeping upper alpine meadows green longer. Collared elk on three roadless wilderness ridges forty miles away delayed migration by the identical three-week span. Assistants filed collar battery logs in Cabin 2. Acoustic counters along the firebreak logged fewer than two vehicles per week all autumn."
+  },
+  {
+    "triplet_id": "t104",
+    "fallacy_type": "False Cause",
+    "domain": "finance_insurance",
+    "argument": "Commercial borrowers who attend the bank's quarterly cash-flow advisory workshop default at twice the rate of non-enrolled firms, so the workshop's guidance is steering small businesses toward insolvency.",
+    "supporting_context": "Underwriting files audited during April's regional credit review showed workshop consultants urged healthy small manufacturers to convert liquid working capital into rigid multi-year equipment leases, triggering cash shortfalls during seasonal revenue dips. Non-enrolled borrowers with matching pre-workshop credit scores and identical regional industry exposure avoided those defaults.",
+    "undermining_context": "Credit-risk memos archived during April's regional credit review show loan officers assign the advisory workshop as a required workout step for distressed borrowers already posting two consecutive quarters of shrinking liquidity. Enrolled distressed firms actually defaulted thirty percent less often than equally distressed borrowers who declined counseling."
+  }
+]

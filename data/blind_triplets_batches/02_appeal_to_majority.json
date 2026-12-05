@@ -1,0 +1,82 @@
+[
+  {
+    "triplet_id": "t55",
+    "fallacy_type": "Appeal to Majority",
+    "domain": "municipal_transit",
+    "argument": "Over eighty percent of commuters surveyed along the Riverfront corridor picked the Express Loop timetable over the staggered transfer schedule, so the transit board should adopt the Express Loop next quarter.",
+    "supporting_context": "The Riverfront transit subcommittee convened at City Hall Annex on October 14, with printed route booklets distributed at the door. Both timetable drafts were posted on the agency's bulletin board alongside quarterly ridership summaries for the four riverfront stations. Because both schedules already satisfied identical safety, wheelchair-access, and budget caps, the charter assigned selection to a stratified poll of 4,200 daily passholders who had ridden both timetables during a six-week trial.",
+    "undermining_context": "The Riverfront transit subcommittee convened at City Hall Annex on October 14, with printed route booklets distributed at the door. Both timetable drafts were posted on the agency's bulletin board alongside quarterly ridership summaries for the four riverfront stations. The unverified online poll drew mostly occasional weekend visitors following a viral downtown-travel post, and agency audits showed the Express Loop drops wheelchair-accessible clinic stops and violates the city's night-shift service covenant."
+  },
+  {
+    "triplet_id": "t56",
+    "fallacy_type": "Appeal to Majority",
+    "domain": "agriculture",
+    "argument": "Priya: Are you planning to outfit the south orchard with Highline drip fittings before spring irrigation starts?\nOwen: Nearly nine out of ten growers in this valley switched to Highline fittings over the past two seasons, so they are the dependable choice for our blocks.",
+    "supporting_context": "Valley orchards share identical alkaline clay-loam soil and pressurized canal intakes, and growers switched to Highline only after three years of cooperative field logs showed lower clog rates and universal replacement-part stocking at local supply depots. Each autumn, the irrigation district compiles pump-meter totals from forty-two member parcels. Tractor maintenance schedules for the south shed were updated on Friday.",
+    "undermining_context": "Local growers ordered Highline fittings mainly after a televised farm-expo promotion and seasonal bulk rebate took effect before multi-year wear records existed, while county extension tests show the valley's alkaline mineral water corrodes Highline brass valves within eighteen months. Each autumn, the irrigation district compiles pump-meter totals from forty-two member parcels. Tractor maintenance schedules for the south shed were updated on Friday."
+  },
+  {
+    "triplet_id": "t57",
+    "fallacy_type": "Appeal to Majority",
+    "domain": "library_science",
+    "argument": "More than eighty-five percent of regional public libraries have adopted the OpenShelf digital lending protocol over competing formats, so our county library should migrate its catalog to OpenShelf this autumn.",
+    "supporting_context": "Because our county depends on interlibrary ebook exchanges with thirty neighboring districts, technical compatibility with the protocol already run by eighty-five percent of partner branches cuts annual licensing overhead and eliminates duplicate patron apps, a point recorded in the September budget memo. Security reviews rated OpenShelf equal to competing systems.",
+    "undermining_context": "Neighboring districts moved onto OpenShelf during a temporary state promotional subsidy last spring without noticing that the protocol lacks screen-reader accessibility required under federal disability law, a gap omitted from the September budget memo. Our county's existing catalog already exchanges titles smoothly through standard web links without migration."
+  },
+  {
+    "triplet_id": "t58",
+    "fallacy_type": "Appeal to Majority",
+    "domain": "consumer_hardware",
+    "argument": "Three-quarters of independent repair shops surveyed at the trade convention switched their diagnostic benches to VoltCheck multimeters, so our service center should standardize on VoltCheck units for all technicians.",
+    "supporting_context": "The survey polled 640 certified electronics technicians who had used VoltCheck meters daily on high-voltage power boards for at least two years before the May convention in Columbus. Technicians converged on VoltCheck because its fused probes prevented arc-flash faults and held calibration longer than rival meters. Purchasing clerks archived the vendor catalog beside the bench-inventory sheets.",
+    "undermining_context": "The survey polled attendees visiting VoltCheck's giveaway booth during the May convention in Columbus, most of whom had collected free sample meters that morning without bench-testing them. Electrical-safety labs reported that VoltCheck's internal ceramic fuses fail to interrupt surges above 400 volts, violating commercial repair-shop safety rules. Purchasing clerks archived the vendor catalog beside the bench-inventory sheets."
+  },
+  {
+    "triplet_id": "t59",
+    "fallacy_type": "Appeal to Majority",
+    "domain": "education",
+    "argument": "Lydia: Should the district push high-school start times back from 7:45 to 8:30 next fall?\nArthur: Seventy-two percent of parents who answered the community poll voted to keep the 7:45 bell, so the board should leave the schedule alone.",
+    "supporting_context": "District transportation and curriculum audits found that both start times satisfy state instructional-hour rules, bus-fleet capacity, and student attendance benchmarks, leaving household schedule preference as the board's formal tiebreaker ahead of the March work session. The verified-ID poll reached eighty-nine percent of enrolled families across every attendance zone, with evening drop-box ballots counted in the district auditorium.",
+    "undermining_context": "Pediatric sleep research and the district's own five-year records link the 7:45 bell to elevated morning tardiness, drowsy teen commuter crashes, and lower first-period math scores across all three high schools. Only nine percent of households completed the optional online poll before the March work session, mostly parents of elementary carpoolers unaffected by high-school start times, with summaries filed in the district auditorium."
+  },
+  {
+    "triplet_id": "t60",
+    "fallacy_type": "Appeal to Majority",
+    "domain": "hospitality",
+    "argument": "Nearly ninety percent of downtown hotels replaced printed room-service menus with QR-code table plaques this year, so our lakeside inn should drop paper menus before peak tourist season.",
+    "supporting_context": "Regional hospitality benchmarks compiled ahead of the April tourism luncheon showed properties adopted QR plaques after travelers preferred live allergen filters and instant kitchen stock updates during dinner service. Our lakeside inn hosts the same conference-traveler clientele and provides strong fiber Wi-Fi across every guest wing. Printing rates for seasonal menu inserts doubled last winter. Front-desk guest surveys at our property also favored mobile ordering during busy weekends.",
+    "undermining_context": "Downtown business hotels adopted QR plaques mainly to copy a national chain campaign highlighted at the April tourism luncheon, despite frequent guest complaints over slow mobile loading. Our lakeside inn caters predominantly to older vacationers in wooded cabins with weak cellular service and intermittent Wi-Fi reception. Printing rates for seasonal menu inserts doubled last winter. Guest comment cards from last summer overwhelmingly requested legible printed menus in every room."
+  },
+  {
+    "triplet_id": "t61",
+    "fallacy_type": "Appeal to Majority",
+    "domain": "finance_insurance",
+    "argument": "Over eighty percent of local credit unions now settle commercial wire transfers through the ClearingLink network rather than legacy batch relays, so our regional bank should join ClearingLink this quarter.",
+    "supporting_context": "Settlement efficiency scales directly with counterparty participation, so joining the network already adopted by over eighty percent of local credit unions gives our business depositors same-day clearing without intermediary transfer fees, as noted in Tuesday's treasury briefing. Bank examiners certified ClearingLink's encryption and reserve controls last autumn.",
+    "undermining_context": "Local credit unions joined during an introductory fee-waiver promotion in January before ClearingLink completed cybersecurity certification, and two regional audits logged recurring afternoon settlement outages delaying payroll wires, an issue omitted from Tuesday's treasury briefing. Our legacy batch relay already settles ninety-nine percent of commercial transfers on schedule without interruption."
+  },
+  {
+    "triplet_id": "t62",
+    "fallacy_type": "Appeal to Majority",
+    "domain": "urban_planning",
+    "argument": "Seventy-eight percent of attendees at the neighborhood assembly voted to turn the vacant corner lot into a community orchard instead of a dog park, so the parks board should build the orchard.",
+    "supporting_context": "Municipal drainage and soil engineers cleared both the orchard and the dog park as equally safe, within the same fifty-thousand-dollar grant, and suited to volunteer upkeep, making resident preference the formal allocation rule under the parks charter. Ballots were verified for households within four blocks during the two-week assembly window while parks clerks processed routine trail-trimming invoices.",
+    "undermining_context": "Soil-chemistry tests completed before the meeting detected historic dry-cleaning solvent residue in the lot's topsoil above safe thresholds for edible fruit crops, while sealed artificial turf for a dog park satisfies environmental capping rules. Assembly attendance was dominated by members of a citywide gardening club living outside the district who had not seen the soil report, while parks clerks processed routine trail-trimming invoices."
+  },
+  {
+    "triplet_id": "t63",
+    "fallacy_type": "Appeal to Majority",
+    "domain": "theater_arts",
+    "argument": "Devon: Should the symphony keep its usual 7:30 p.m. Friday curtain time or move performances to 6:30 p.m.?\nMina: Almost three-quarters of our season subscribers picked the 6:30 p.m. curtain in the spring ballot, so we should move Friday concerts earlier.",
+    "supporting_context": "Both curtain times fit union musician rehearsal caps, stagehand shift limits, and concert-hall climate schedules equally well, leaving subscriber convenience as the symphony's sole scheduling criterion ahead of the autumn brochure deadline. The verified spring ballot drew responses from eighty-six percent of active subscribers, who cited easier commuter-rail connections home before 9:00 p.m.",
+    "undermining_context": "Starting at 6:30 p.m. collides with peak exit congestion in the shared commuter garage and triggers mandatory stagehand meal-penalty overtime exceeding the orchestra's operating budget ahead of the autumn brochure deadline. Only twelve percent of subscribers returned the spring ballot, skewed heavily toward retired matinee regulars who seldom attend Friday evenings."
+  },
+  {
+    "triplet_id": "t64",
+    "fallacy_type": "Appeal to Majority",
+    "domain": "public_utilities",
+    "argument": "Nearly eighty-five percent of neighboring towns replaced their sodium-vapor streetlights with cool-white LEDs over the past three years, so our coastal village should install the same cool-white fixtures along the shoreline road.",
+    "supporting_context": "Neighboring coastal towns adopted those shielded cool-white fixtures after county lighting engineers documented lower glare, forty-percent power savings, and improved pedestrian visibility in sea fog during a three-year review. Standardizing on the same model lets our village share bulk replacement drivers and bucket-truck parts with the county maintenance pool. Streetlight poles along Main Street were repainted last June. Wildlife surveys confirmed no nesting sea turtles or sensitive shorebird sites along that paved shoreline stretch.",
+    "undermining_context": "Neighboring inland towns installed cool-white LEDs mainly to claim an expiring wholesale equipment rebate, without evaluating marine-corridor wildlife impacts. Our coastal village borders a federally protected sea-turtle nesting beach where short-wavelength cool-white glare disorients hatchlings away from the surf, violating state coastal lighting ordinances. Streetlight poles along Main Street were repainted last June. Warm-amber shielded LEDs deliver identical energy savings while meeting every coastal wildlife rule."
+  }
+]
