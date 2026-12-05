@@ -1446,6 +1446,29 @@ def test_run_models_on_dataset_concurrent_preserves_order_and_eval_suite(tmp_pat
     assert metrics_by_model["VBC"]["inference_stats"]["calls_per_item"] == 2.0
 
 
+def test_extract_json_handles_raw_newlines_and_unescaped_inner_quotes():
+    """Verify extract_json_object parses multi-line CoT strings (raw control chars) and unescaped inner quotes."""
+    raw_multiline = (
+        '{"reasoning": "Step 1: Check premises.\n'
+        'Step 2: Context confirms mechanism.\tNo confounders.", '
+        '"predicted_label": "Valid"}'
+    )
+    assert extract_json_object(raw_multiline) == {
+        "reasoning": "Step 1: Check premises.\nStep 2: Context confirms mechanism.\tNo confounders.",
+        "predicted_label": "Valid",
+    }
+
+    raw_inner_quotes = (
+        '{"reasoning": "The speaker says "everyone agrees" without citing any survey data.", '
+        '"predicted_label": "Appeal to Majority"}'
+    )
+    assert extract_json_object(raw_inner_quotes) == {
+        "reasoning": 'The speaker says "everyone agrees" without citing any survey data.',
+        "predicted_label": "Appeal to Majority",
+    }
+
+
+
 
 
 

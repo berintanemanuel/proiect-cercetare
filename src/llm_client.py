@@ -32,15 +32,67 @@ def load_dotenv_file(env_path: str | None = None) -> None:
             os.environ[key] = val
 
 
+def _escape_unescaped_inner_quotes(text: str) -> str:
+    """Escape unescaped double quotes occurring inside JSON string literals."""
+    out: list[str] = []
+    in_str = False
+    escape = False
+    n = len(text)
+    for i, ch in enumerate(text):
+        if escape:
+            out.append(ch)
+            escape = False
+            continue
+        if ch == "\\" and in_str:
+            out.append(ch)
+            escape = True
+            continue
+        if ch == '"':
+            if not in_str:
+                in_str = True
+                out.append(ch)
+            else:
+                j = i + 1
+                while j < n and text[j] in " \t\r\n":
+                    j += 1
+                if j >= n or text[j] in ",}]:":
+                    in_str = False
+                    out.append(ch)
+                else:
+                    out.append('\\"')
+            continue
+        out.append(ch)
+    return "".join(out)
+
+
 def _repair_json_candidate(text: str) -> str:
     """Repair common small-LLM JSON glitches (missing opening quote on string values, trailing commas)."""
     repaired = re.sub(
-        r'(:\s*)(?!\s*["\[\{\d\-]|\s*(?:true|false|null)\b)([^"\s][^}]*?)"(?=\s*(?:,\s*"[^"]+"\s*:|\}))',
+        r'("\s*:\s*)(?!\s*["\[\{\d\-]|\s*(?:true|false|null)\b)([^"\s][^}]*?)"(?=\s*(?:,\s*"[^"]+"\s*:|\}))',
         lambda m: m.group(1) + json.dumps(m.group(2).strip()),
         text,
         flags=re.DOTALL,
     )
     return re.sub(r",\s*([}\]])", r"\1", repaired)
+
+
+def _try_parse_json_dict(candidate: str) -> dict | None:
+    """Attempt to parse a JSON object with strict=False and progressive repairs."""
+    no_trailing = re.sub(r",\s*([}\]])", r"\1", candidate)
+    attempts = (
+        candidate,
+        no_trailing,
+        _escape_unescaped_inner_quotes(no_trailing),
+        _repair_json_candidate(candidate),
+    )
+    for text in attempts:
+        try:
+            parsed = json.loads(text, strict=False)
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            continue
+    return None
 
 
 def extract_json_object(raw_text: str) -> dict:
@@ -49,13 +101,10 @@ def extract_json_object(raw_text: str) -> dict:
     cleaned = re.sub(r"```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
     cleaned = cleaned.replace("```", "").strip()
 
-    # Try direct parse first
-    try:
-        parsed = json.loads(cleaned)
-        if isinstance(parsed, dict):
-            return parsed
-    except json.JSONDecodeError:
-        pass
+    # Try direct parse first (strict=False handles raw newlines/tabs inside JSON strings)
+    parsed = _try_parse_json_dict(cleaned)
+    if parsed is not None:
+        return parsed
 
     # Scan for the first balanced {...} block
     start = cleaned.find("{")
@@ -83,23 +132,17 @@ def extract_json_object(raw_text: str) -> dict:
                 depth -= 1
                 if depth == 0:
                     candidate = cleaned[start : idx + 1]
-                    try:
-                        parsed = json.loads(candidate)
-                    except json.JSONDecodeError:
-                        parsed = json.loads(_repair_json_candidate(candidate))
-                    if isinstance(parsed, dict):
+                    parsed = _try_parse_json_dict(candidate)
+                    if parsed is not None:
                         return parsed
                     raise ValueError(f"Expected JSON object in response: {raw_text[:200]}")
 
     # Fallback repair when an unmatched quote prevented balanced-brace scanning
     end = cleaned.rfind("}")
     if end > start:
-        try:
-            parsed = json.loads(_repair_json_candidate(cleaned[start : end + 1]))
-            if isinstance(parsed, dict):
-                return parsed
-        except json.JSONDecodeError:
-            pass
+        parsed = _try_parse_json_dict(cleaned[start : end + 1])
+        if parsed is not None:
+            return parsed
 
     raise ValueError(f"Unbalanced JSON braces in response: {raw_text[:200]}")
 
