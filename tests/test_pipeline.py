@@ -103,6 +103,14 @@ def test_datasets_integrity_and_balance():
         assert cocolofa_counts[cls] == 18
     assert cocolofa_counts["Valid"] == 56
 
+    cocolofa_full_path = PROJECT_ROOT / "data" / "cocolofa_full_test.json"
+    cocolofa_full = json.loads(cocolofa_full_path.read_text(encoding="utf-8"))
+    assert len(cocolofa_full) == 798
+    assert len({c["id"] for c in cocolofa_full}) == 798
+    full_counts = Counter(c["true_label"] for c in cocolofa_full)
+    assert full_counts["Valid"] == 317
+    assert sum(full_counts[cls] for cls in COCOLOFA_FALLACY_CLASSES) == 481
+
 
 def test_llm_client_cache_and_json_extraction(tmp_path: Path):
     """Verify markdown code-fence stripping and SQLite response caching."""
@@ -1153,6 +1161,45 @@ def test_merge_blind_triplets_validation_expansion_and_idempotency(tmp_path: Pat
     bad_cls = [dict(blind_record[0], triplet_id="t46", fallacy_type="Bogus Fallacy")]
     with pytest.raises(ValueError, match="Unknown fallacy_type"):
         validate_and_expand_blind_triplets(bad_cls)
+
+
+def test_build_cocolofa_full_test_from_local_source(tmp_path: Path):
+    """Verify build_cocolofa_full_test parses local CoCoLoFa JSON with longer excerpt and parent replies."""
+    from scripts.prepare_datasets import build_cocolofa_full_test
+
+    long_body = "<p>" + ("word " * 250) + "</p>"
+    raw_articles = [
+        {
+            "id": 99,
+            "title": "Sample Policy News",
+            "content": long_body,
+            "comments": [
+                {"id": 101, "comment": "Parent comment text.", "fallacy": "none", "respond_to": ""},
+                {
+                    "id": 102,
+                    "comment": "Everyone agrees with me so it is true.",
+                    "fallacy": "appeal to majority",
+                    "respond_to": 101,
+                },
+            ],
+        }
+    ]
+    src = tmp_path / "test.json"
+    out = tmp_path / "cocolofa_full_test.json"
+    src.write_text(json.dumps(raw_articles), encoding="utf-8")
+
+    items = build_cocolofa_full_test(output_path=str(out), source_path=str(src), max_body_chars=1000)
+    assert len(items) == 2
+    assert out.exists()
+    assert items[0]["id"] == "cocolofa_101"
+    assert items[0]["true_label"] == "Valid"
+    assert items[0]["parent_comment"] == ""
+    assert len(items[0]["context"]) > 700  # longer than old 600-char truncation
+    assert items[1]["id"] == "cocolofa_102"
+    assert items[1]["true_label"] == "Appeal to Majority"
+    assert items[1]["parent_comment"] == "Parent comment text."
+    assert 'Replying to comment: "Parent comment text."' in items[1]["context"]
+
 
 
 
