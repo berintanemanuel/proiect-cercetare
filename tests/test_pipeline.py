@@ -1334,6 +1334,119 @@ def test_run_experiments_scheme_foils_disables_abstention_and_computes_per_schem
     }
 
 
+def test_llm_client_thread_safety_and_max_tokens(tmp_path: Path):
+    """Verify LLMClient safely handles concurrent workers, WAL SQLite caching, and max_tokens payload."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    received_bodies = []
+    body_lock = threading.Lock()
+
+    class ThreadedHandler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+            with body_lock:
+                received_bodies.append(body)
+            resp = json.dumps(
+                {
+                    "choices": [{"message": {"content": '{"predicted_label": "Valid"}'}}],
+                    "usage": {"prompt_tokens": 100, "completion_tokens": 25, "total_tokens": 125},
+                }
+            ).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(resp)))
+            self.end_headers()
+            self.wfile.write(resp)
+
+        def log_message(self, format, *args):
+            pass
+
+    from http.server import ThreadingHTTPServer
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), ThreadedHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        client = LLMClient(
+            model="Qwen/Qwen2.5-7B-Instruct",
+            base_url=f"http://127.0.0.1:{port}/v1",
+            cache_path=str(tmp_path / "threaded_cache.db"),
+            max_tokens=512,
+        )
+        prompts = [f"prompt #{i}" for i in range(16)]
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            outputs = list(pool.map(lambda p: client.complete_json("sys", p), prompts))
+
+        assert len(outputs) == 16
+        assert all(o == {"predicted_label": "Valid"} for o in outputs)
+        assert len(received_bodies) == 16
+        assert all(b.get("max_tokens") == 512 for b in received_bodies)
+        stats = client.get_usage_stats(num_items=16)
+        assert stats["total_requests"] == 16
+        assert stats["live_calls"] == 16
+        assert stats["prompt_tokens"] == 1600
+        assert stats["completion_tokens"] == 400
+        assert client.decoding_metadata()["max_tokens"] == 512
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_run_models_on_dataset_concurrent_preserves_order_and_eval_suite(tmp_path: Path):
+    """Verify --workers runs concurrently in exact input order and --dataset eval_suite parses cleanly."""
+    import time
+    from scripts.run_experiments import build_arg_parser, run_models_on_dataset
+
+    parsed = build_arg_parser().parse_args(
+        ["--dataset", "eval_suite", "--workers", "8", "--max-tokens", "1024"]
+    )
+    assert parsed.dataset == "eval_suite"
+    assert parsed.workers == 8
+    assert parsed.max_tokens == 1024
+
+    def delayed_transport(messages, model, temperature):
+        prompt = messages[-1]["content"]
+        # Reverse delay so later items finish faster if truly concurrent
+        if "item_0" in prompt:
+            time.sleep(0.03)
+        elif "item_1" in prompt:
+            time.sleep(0.01)
+        if "VBC STEP 1" in prompt:
+            return '{"primary_scheme": "authority_citation", "secondary_scheme": "popular_consensus", "author_stance": "asserting", "rationale": "Ok"}'
+        if "VBC STEP 2" in prompt:
+            return json.dumps(
+                {
+                    "scheme_usage": {"authority_citation": True, "popular_consensus": False},
+                    "verifications": [
+                        {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Satisfied", "evidence": "Ok"},
+                        {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": "Ok"},
+                    ],
+                }
+            )
+        return '{"predicted_label": "Valid", "reasoning": "Ok", "explanation": "Ok"}'
+
+    llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=delayed_transport)
+    items = [
+        {
+            "id": f"item_{i}",
+            "condition": "benchmark",
+            "argument": f"Argument item_{i} citing a verified specialist.",
+            "context": "Specialist confirmed.",
+            "true_label": "Valid",
+        }
+        for i in range(6)
+    ]
+    metrics_by_model, preds_by_model = run_models_on_dataset(
+        items, llm, COCOLOFA_FALLACY_CLASSES, "ConcurrentTest", workers=4
+    )
+    for model_name in ("ZeroShot", "CoT", "VBC_Ablated", "VBC"):
+        assert [p["instance_id"] for p in preds_by_model[model_name]] == [f"item_{i}" for i in range(6)]
+    assert metrics_by_model["VBC"]["inference_stats"]["calls_per_item"] == 2.0
+
+
+
 
 
 

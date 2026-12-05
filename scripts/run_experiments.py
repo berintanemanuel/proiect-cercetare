@@ -1,6 +1,7 @@
 """Run the 4 fallacy detection models on Context Triplets and CoCoLoFa and save metrics."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 import json
 from pathlib import Path
@@ -30,8 +31,9 @@ def run_models_on_dataset(
     candidate_classes: tuple[str, ...],
     dataset_name: str,
     allow_abstention: bool | None = None,
+    workers: int = 1,
 ) -> tuple[dict[str, dict], dict[str, list[dict]]]:
-    """Run ZeroShot, CoT, VBC_Ablated, and VBC on a list of items."""
+    """Run ZeroShot, CoT, VBC_Ablated, and VBC on a list of items (optionally concurrently)."""
     def _vbc_fn(it: dict) -> dict:
         eff_abstention = it.get("allow_abstention") if allow_abstention is None else allow_abstention
         return classify_vbc(it, llm, candidate_classes, allow_abstention=eff_abstention)
@@ -45,17 +47,32 @@ def run_models_on_dataset(
 
     metrics_by_model: dict[str, dict] = {}
     preds_by_model: dict[str, list[dict]] = {}
+    n_workers = max(1, int(workers))
 
     for model_name, classify_fn in models.items():
-        print(f"[{dataset_name}] Running {model_name} on {len(items)} items...")
+        print(f"[{dataset_name}] Running {model_name} on {len(items)} items (workers={n_workers})...")
         llm.reset_usage_stats()
         t0 = time.perf_counter()
-        preds: list[dict] = []
-        for idx, item in enumerate(items, start=1):
-            pred = classify_fn(item)
-            preds.append(pred)
-            if idx % 20 == 0 or idx == len(items):
-                print(f"  {model_name}: {idx}/{len(items)} completed")
+        if n_workers == 1:
+            preds: list[dict] = []
+            for idx, item in enumerate(items, start=1):
+                preds.append(classify_fn(item))
+                if idx % 20 == 0 or idx == len(items):
+                    print(f"  {model_name}: {idx}/{len(items)} completed")
+        else:
+            ordered: list[dict | None] = [None] * len(items)
+            done = 0
+            with ThreadPoolExecutor(max_workers=n_workers) as pool:
+                future_to_idx = {
+                    pool.submit(classify_fn, item): idx for idx, item in enumerate(items)
+                }
+                for fut in as_completed(future_to_idx):
+                    idx = future_to_idx[fut]
+                    ordered[idx] = fut.result()
+                    done += 1
+                    if done % 20 == 0 or done == len(items):
+                        print(f"  {model_name}: {done}/{len(items)} completed")
+            preds = [p for p in ordered if p is not None]
 
         wall_time_s = round(time.perf_counter() - t0, 3)
         stats = llm.get_usage_stats(num_items=len(items))
@@ -211,15 +228,27 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--dataset",
-        choices=["all", "triplets", "cocolofa", "cocolofa_full", "scheme_foils"],
+        choices=["all", "eval_suite", "triplets", "cocolofa", "cocolofa_full", "scheme_foils"],
         default="all",
-        help="Which dataset to evaluate ('all' runs triplets + cocolofa sample; use 'cocolofa_full' or 'scheme_foils' explicitly)",
+        help="Dataset selection ('eval_suite' runs triplets + cocolofa_full + scheme_foils; 'all' runs triplets + cocolofa sample)",
     )
     parser.add_argument(
         "--limit",
         type=int,
         default=None,
         help="Optional max number of items to run (for quick smoke testing)",
+    )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="Concurrent request workers (use 8-16 for local vLLM batching; keep 1 for rate-limited APIs)",
+    )
+    parser.add_argument(
+        "--max-tokens",
+        type=int,
+        default=None,
+        help="Optional max_tokens cap passed to OpenAI-compatible endpoints (e.g. 1024 on vLLM)",
     )
     parser.add_argument(
         "--strict-model",
@@ -237,6 +266,7 @@ def main() -> None:
         base_url=args.base_url,
         cache_path=str(PROJECT_ROOT / "cache" / "llm_cache.db"),
         strict_model=args.strict_model,
+        max_tokens=args.max_tokens,
     )
     results_dir = PROJECT_ROOT / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
@@ -250,7 +280,7 @@ def main() -> None:
         "run_config": llm.decoding_metadata(),
     }
     all_predictions: dict[str, dict] = {}
-    if args.dataset != "all" and not args.limit:
+    if args.dataset not in ("all", "eval_suite") and not args.limit:
         if metrics_file.exists():
             try:
                 existing_m = json.loads(metrics_file.read_text(encoding="utf-8"))
@@ -268,7 +298,13 @@ def main() -> None:
             except (OSError, json.JSONDecodeError):
                 pass
 
-    selected_keys = ["triplets", "cocolofa"] if args.dataset == "all" else [args.dataset]
+    if args.dataset == "all":
+        selected_keys = ["triplets", "cocolofa"]
+    elif args.dataset == "eval_suite":
+        selected_keys = ["triplets", "cocolofa_full", "scheme_foils"]
+    else:
+        selected_keys = [args.dataset]
+
     for ds_key in selected_keys:
         spec = DATASET_SPECS[ds_key]
         ds_path = PROJECT_ROOT / "data" / spec["filename"]
@@ -281,6 +317,7 @@ def main() -> None:
             spec["classes"],
             spec["display_name"],
             allow_abstention=spec.get("allow_abstention"),
+            workers=args.workers,
         )
         all_metrics[ds_key] = ds_metrics
         all_predictions[ds_key] = ds_preds
@@ -290,11 +327,9 @@ def main() -> None:
             is_triplets=spec["is_triplets"],
             is_negatives_only=spec.get("is_negatives_only", False),
         )
+        metrics_file.write_text(json.dumps(all_metrics, indent=2, ensure_ascii=False), encoding="utf-8")
+        preds_file.write_text(json.dumps(all_predictions, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    metrics_file = results_dir / "experiment_metrics.json"
-    preds_file = results_dir / "predictions.json"
-    metrics_file.write_text(json.dumps(all_metrics, indent=2, ensure_ascii=False), encoding="utf-8")
-    preds_file.write_text(json.dumps(all_predictions, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"\nSaved metrics to {metrics_file}")
     print(f"Saved detailed predictions to {preds_file}")
 
