@@ -111,6 +111,15 @@ def test_datasets_integrity_and_balance():
     assert full_counts["Valid"] == 317
     assert sum(full_counts[cls] for cls in COCOLOFA_FALLACY_CLASSES) == 481
 
+    sf_path = PROJECT_ROOT / "data" / "scheme_foils_cocolofa.json"
+    sf_items = json.loads(sf_path.read_text(encoding="utf-8"))
+    assert len(sf_items) == 655
+    assert len({x["id"] for x in sf_items}) == 655
+    assert all(x["true_label"] == "Valid" and x["allow_abstention"] is False for x in sf_items)
+    sf_classes = Counter(x["matched_fallacy_class"] for x in sf_items)
+    for cls in COCOLOFA_FALLACY_CLASSES:
+        assert sf_classes[cls] >= 70
+
 
 def test_llm_client_cache_and_json_extraction(tmp_path: Path):
     """Verify markdown code-fence stripping and SQLite response caching."""
@@ -1214,6 +1223,116 @@ def test_run_experiments_supports_cocolofa_full_dataset():
     parsed = build_arg_parser().parse_args(["--dataset", "cocolofa_full", "--limit", "5"])
     assert parsed.dataset == "cocolofa_full"
     assert parsed.limit == 5
+
+
+def test_build_scheme_foils_cocolofa_from_local_csv(tmp_path: Path):
+    """Verify Scheme Foils CSV loader preserves all judge_overall rows, maps schemes, and disables abstention."""
+    from scripts.prepare_datasets import build_scheme_foils_cocolofa
+
+    sf_csv = (
+        "fallacy_type,id,generated,judge_register,judge_overall\n"
+        'appeal to authority,1,"Legal scholars in this field explain the rule.",yes,pass\n'
+        'appeal to tradition,1,"Keeping the audited archive avoids data loss.",borderline,needs_review\n'
+    )
+    src = tmp_path / "cocolofa_task5_final.csv"
+    out = tmp_path / "scheme_foils_cocolofa.json"
+    src.write_text(sf_csv, encoding="utf-8")
+
+    items = build_scheme_foils_cocolofa(output_path=str(out), source_path=str(src))
+    assert len(items) == 2
+    assert len({x["id"] for x in items}) == 2
+    assert all(x["true_label"] == "Valid" for x in items)
+    assert all(x["context"] == "" for x in items)
+    assert all(x["allow_abstention"] is False for x in items)
+    assert [x["matched_fallacy_class"] for x in items] == ["Appeal to Authority", "Appeal to Tradition"]
+    assert [x["scheme_id"] for x in items] == ["authority_citation", "tradition_appeal"]
+    assert [x["judge_overall"] for x in items] == ["pass", "needs_review"]
+
+
+def test_run_experiments_scheme_foils_disables_abstention_and_computes_per_scheme_fpr(tmp_path: Path):
+    """Verify scheme_foils runs VBC with allow_abstention=False and reports per_scheme_fpr."""
+    from scripts.run_experiments import DATASET_SPECS, build_arg_parser, run_models_on_dataset
+
+    assert "scheme_foils" in DATASET_SPECS
+    spec = DATASET_SPECS["scheme_foils"]
+    assert spec["filename"] == "scheme_foils_cocolofa.json"
+    assert spec["classes"] == COCOLOFA_FALLACY_CLASSES
+    assert spec["allow_abstention"] is False
+
+    parsed = build_arg_parser().parse_args(["--dataset", "scheme_foils"])
+    assert parsed.dataset == "scheme_foils"
+
+    seen_step2_prompts = []
+
+    def mock_transport(messages, model, temperature):
+        prompt = messages[-1]["content"]
+        if "VBC STEP 1" in prompt:
+            if "longstanding" in prompt.lower():
+                return '{"primary_scheme": "tradition_appeal", "secondary_scheme": "authority_citation", "author_stance": "asserting", "rationale": "Tradition"}'
+            return '{"primary_scheme": "authority_citation", "secondary_scheme": "popular_consensus", "author_stance": "asserting", "rationale": "Authority"}'
+        if "VBC STEP 2" in prompt:
+            seen_step2_prompts.append(prompt)
+            if "longstanding" in prompt.lower():
+                return json.dumps(
+                    {
+                        "scheme_usage": {"tradition_appeal": True, "authority_citation": False},
+                        "verifications": [
+                            {"scheme_id": "tradition_appeal", "question_id": "q_10_1", "state": "Not Mentioned", "evidence": "Unstated"},
+                            {"scheme_id": "tradition_appeal", "question_id": "q_10_2", "state": "Satisfied", "evidence": "Ok"},
+                        ],
+                    }
+                )
+            return json.dumps(
+                {
+                    "scheme_usage": {"authority_citation": True, "popular_consensus": False},
+                    "verifications": [
+                        {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Satisfied", "evidence": "Domain scholar"},
+                        {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": "Backed"},
+                    ],
+                }
+            )
+        return '{"predicted_label": "Appeal to Authority", "reasoning": "Authority", "explanation": "Authority"}'
+
+    llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
+    items = [
+        {
+            "id": "sf_1",
+            "condition": "scheme_foil_matched",
+            "matched_fallacy_class": "Appeal to Authority",
+            "scheme_id": "authority_citation",
+            "argument": "Legal scholars in international law analyzed this clause.",
+            "context": "",
+            "allow_abstention": False,
+            "true_label": "Valid",
+        },
+        {
+            "id": "sf_2",
+            "condition": "scheme_foil_matched",
+            "matched_fallacy_class": "Appeal to Tradition",
+            "scheme_id": "tradition_appeal",
+            "argument": "Keeping the longstanding tradition avoids disruption.",
+            "context": "",
+            "allow_abstention": False,
+            "true_label": "Valid",
+        },
+    ]
+
+    metrics_by_model, preds_by_model = run_models_on_dataset(
+        items,
+        llm,
+        COCOLOFA_FALLACY_CLASSES,
+        "Scheme Foils",
+        allow_abstention=False,
+    )
+    # VBC must NOT abstain with Not Enough Context when allow_abstention=False
+    assert all(p["predicted_fine_label"] != "Not Enough Context" for p in preds_by_model["VBC"])
+    assert all("without concrete substantiating warrant" in p.lower() for p in seen_step2_prompts)
+    assert metrics_by_model["VBC"]["fpr_all_valid"] == pytest.approx(0.5)
+    assert metrics_by_model["VBC"]["per_scheme_fpr"] == {
+        "Appeal to Authority": 0.0,
+        "Appeal to Tradition": 1.0,
+    }
+
 
 
 

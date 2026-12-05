@@ -29,13 +29,18 @@ def run_models_on_dataset(
     llm: LLMClient,
     candidate_classes: tuple[str, ...],
     dataset_name: str,
+    allow_abstention: bool | None = None,
 ) -> tuple[dict[str, dict], dict[str, list[dict]]]:
     """Run ZeroShot, CoT, VBC_Ablated, and VBC on a list of items."""
+    def _vbc_fn(it: dict) -> dict:
+        eff_abstention = it.get("allow_abstention") if allow_abstention is None else allow_abstention
+        return classify_vbc(it, llm, candidate_classes, allow_abstention=eff_abstention)
+
     models = {
         "ZeroShot": lambda it: classify_zero_shot(it, llm, candidate_classes),
         "CoT": lambda it: classify_cot(it, llm, candidate_classes),
         "VBC_Ablated": lambda it: classify_vbc_ablated(it, llm, candidate_classes),
-        "VBC": lambda it: classify_vbc(it, llm, candidate_classes),
+        "VBC": _vbc_fn,
     }
 
     metrics_by_model: dict[str, dict] = {}
@@ -67,7 +72,12 @@ def run_models_on_dataset(
     return metrics_by_model, preds_by_model
 
 
-def print_summary_table(title: str, metrics_by_model: dict[str, dict], is_triplets: bool) -> None:
+def print_summary_table(
+    title: str,
+    metrics_by_model: dict[str, dict],
+    is_triplets: bool,
+    is_negatives_only: bool = False,
+) -> None:
     """Print a clean Markdown table of results and inference cost stats to the terminal."""
     print(f"\n### {title}")
     if is_triplets:
@@ -79,6 +89,11 @@ def print_summary_table(title: str, metrics_by_model: dict[str, dict], is_triple
                 f"{m['fpr_all_valid']:.1%} | {m['css']:.1%} | "
                 f"{m['macro_f1']:.1%} | {m['overall_accuracy']:.1%} |"
             )
+    elif is_negatives_only:
+        print("| Model | FPR (Matched Valid) | Valid Accuracy |")
+        print("|---|---:|---:|")
+        for name, m in metrics_by_model.items():
+            print(f"| {name} | {m['fpr_all_valid']:.1%} | {m['overall_accuracy']:.1%} |")
     else:
         print("| Model | FPR (Valid Comments) | 8-Class Macro-F1 | Overall Accuracy |")
         print("|---|---:|---:|---:|")
@@ -154,18 +169,32 @@ DATASET_SPECS: dict[str, dict] = {
         "classes": FALLACY_CLASSES,
         "display_name": "Context Triplets",
         "is_triplets": True,
+        "is_negatives_only": False,
+        "allow_abstention": None,
     },
     "cocolofa": {
         "filename": "cocolofa_sample.json",
         "classes": COCOLOFA_FALLACY_CLASSES,
         "display_name": "CoCoLoFa Sample",
         "is_triplets": False,
+        "is_negatives_only": False,
+        "allow_abstention": None,
     },
     "cocolofa_full": {
         "filename": "cocolofa_full_test.json",
         "classes": COCOLOFA_FALLACY_CLASSES,
         "display_name": "CoCoLoFa Full Test",
         "is_triplets": False,
+        "is_negatives_only": False,
+        "allow_abstention": None,
+    },
+    "scheme_foils": {
+        "filename": "scheme_foils_cocolofa.json",
+        "classes": COCOLOFA_FALLACY_CLASSES,
+        "display_name": "Scheme Foils (CoCoLoFa Matched Valid)",
+        "is_triplets": False,
+        "is_negatives_only": True,
+        "allow_abstention": False,
     },
 }
 
@@ -182,9 +211,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--dataset",
-        choices=["all", "triplets", "cocolofa", "cocolofa_full"],
+        choices=["all", "triplets", "cocolofa", "cocolofa_full", "scheme_foils"],
         default="all",
-        help="Which dataset to evaluate ('all' runs triplets + cocolofa sample; use 'cocolofa_full' for N=798)",
+        help="Which dataset to evaluate ('all' runs triplets + cocolofa sample; use 'cocolofa_full' or 'scheme_foils' explicitly)",
     )
     parser.add_argument(
         "--limit",
@@ -247,11 +276,20 @@ def main() -> None:
         if args.limit:
             ds_items = ds_items[: args.limit]
         ds_metrics, ds_preds = run_models_on_dataset(
-            ds_items, llm, spec["classes"], spec["display_name"]
+            ds_items,
+            llm,
+            spec["classes"],
+            spec["display_name"],
+            allow_abstention=spec.get("allow_abstention"),
         )
         all_metrics[ds_key] = ds_metrics
         all_predictions[ds_key] = ds_preds
-        print_summary_table(f"{spec['display_name']} Results", ds_metrics, is_triplets=spec["is_triplets"])
+        print_summary_table(
+            f"{spec['display_name']} Results",
+            ds_metrics,
+            is_triplets=spec["is_triplets"],
+            is_negatives_only=spec.get("is_negatives_only", False),
+        )
 
     metrics_file = results_dir / "experiment_metrics.json"
     preds_file = results_dir / "predictions.json"

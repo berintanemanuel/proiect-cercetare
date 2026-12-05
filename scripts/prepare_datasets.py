@@ -1,14 +1,26 @@
-"""Download and build CoCoLoFa, MAFALDA, and Scheme Foils benchmark datasets."""
+"""Download and build CoCoLoFa and Scheme Foils benchmark datasets."""
 
 import argparse
+import csv
 from html import unescape
+import io
 import json
 from pathlib import Path
 import random
 import re
+import sys
 import urllib.request
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.taxonomy import FALLACY_TO_SCHEME
+
 COCOLOFA_TEST_URL = "https://raw.githubusercontent.com/Crowd-AI-Lab/cocolofa/main/test.json"
+SCHEME_FOILS_COCOLOFA_URL = (
+    "https://raw.githubusercontent.com/fine2006/the-concealment-hypothesis/main/cocolofa_task5_final.csv"
+)
 
 COCOLOFA_LABEL_MAP = {
     "appeal to authority": "Appeal to Authority",
@@ -143,15 +155,71 @@ def build_cocolofa_full_test(
     return items
 
 
+def parse_scheme_foils_csv(csv_text: str) -> list[dict]:
+    """Parse Scheme Foils cocolofa_task5_final.csv into standardized matched-valid items.
+
+    Follows the official Scheme Foils release protocol: retains all rows without filtering
+    on judge_overall, keyed uniquely by (fallacy_type, id), with allow_abstention=False.
+    """
+    items: list[dict] = []
+    reader = csv.DictReader(io.StringIO(csv_text))
+    for row in reader:
+        raw_f = str(row.get("fallacy_type") or "").strip().lower()
+        if raw_f not in COCOLOFA_LABEL_MAP or raw_f == "none":
+            continue
+        matched_class = COCOLOFA_LABEL_MAP[raw_f]
+        scheme_id = FALLACY_TO_SCHEME[matched_class]
+        row_id = str(row.get("id") or "").strip()
+        slug = raw_f.replace(" ", "_")
+        items.append(
+            {
+                "id": f"sf_cocolofa_{slug}_{row_id}",
+                "source_row_id": row_id,
+                "condition": "scheme_foil_matched",
+                "domain": "scheme_foils_cocolofa",
+                "scheme_id": scheme_id,
+                "matched_fallacy_class": matched_class,
+                "argument": str(row.get("generated") or "").strip(),
+                "context": "",
+                "allow_abstention": False,
+                "true_label": "Valid",
+                "judge_register": str(row.get("judge_register") or "").strip(),
+                "judge_overall": str(row.get("judge_overall") or "").strip(),
+            }
+        )
+    return items
+
+
+def build_scheme_foils_cocolofa(
+    output_path: str = "data/scheme_foils_cocolofa.json",
+    source_path: str | None = None,
+) -> list[dict]:
+    """Download or read Scheme Foils CoCoLoFa matched negatives (N=655) and save standardized JSON."""
+    if source_path:
+        csv_text = Path(source_path).read_text(encoding="utf-8")
+    else:
+        req = urllib.request.Request(SCHEME_FOILS_COCOLOFA_URL, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            csv_text = resp.read().decode("utf-8")
+
+    items = parse_scheme_foils_csv(csv_text)
+    out_file = Path(output_path)
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    out_file.write_text(json.dumps(items, indent=2, ensure_ascii=False), encoding="utf-8")
+    return items
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Build benchmark datasets under data/.")
     parser.add_argument("--cocolofa-source", type=str, default=None, help="Optional local CoCoLoFa test.json path")
     parser.add_argument("--cocolofa-sample", action="store_true", help="Rebuild data/cocolofa_sample.json (N=200)")
     parser.add_argument("--cocolofa-full", action="store_true", help="Build data/cocolofa_full_test.json (N=798)")
+    parser.add_argument("--scheme-foils", action="store_true", help="Build data/scheme_foils_cocolofa.json (N=655)")
+    parser.add_argument("--scheme-foils-source", type=str, default=None, help="Optional local cocolofa_task5_final.csv path")
     args = parser.parse_args()
 
     project_root = Path(__file__).resolve().parent.parent
-    run_sample = args.cocolofa_sample or not args.cocolofa_full
+    run_sample = args.cocolofa_sample or not (args.cocolofa_full or args.scheme_foils)
     if run_sample:
         sample_path = project_root / "data" / "cocolofa_sample.json"
         items = build_cocolofa_sample(str(sample_path), source_path=args.cocolofa_source)
@@ -160,3 +228,7 @@ if __name__ == "__main__":
         full_path = project_root / "data" / "cocolofa_full_test.json"
         full_items = build_cocolofa_full_test(str(full_path), source_path=args.cocolofa_source)
         print(f"Saved {len(full_items)} CoCoLoFa full test instances to {full_path}")
+    if args.scheme_foils:
+        sf_path = project_root / "data" / "scheme_foils_cocolofa.json"
+        sf_items = build_scheme_foils_cocolofa(str(sf_path), source_path=args.scheme_foils_source)
+        print(f"Saved {len(sf_items)} Scheme Foils CoCoLoFa matched valid instances to {sf_path}")
