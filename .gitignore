@@ -18,8 +18,9 @@ env/
 .env.*
 !.env.example
 
-# Local LLM response cache
+# Local LLM response cache and run backups
 cache/
+results_backup/
 *.db
 *.sqlite
 *.sqlite3
