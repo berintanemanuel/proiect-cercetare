@@ -205,6 +205,22 @@ DATASET_SPECS: dict[str, dict] = {
         "is_negatives_only": False,
         "allow_abstention": None,
     },
+    "cocolofa_dev": {
+        "filename": "cocolofa_dev.json",
+        "classes": COCOLOFA_FALLACY_CLASSES,
+        "display_name": "CoCoLoFa Full Dev",
+        "is_triplets": False,
+        "is_negatives_only": False,
+        "allow_abstention": None,
+    },
+    "cocolofa_dev_sample": {
+        "filename": "cocolofa_dev_sample.json",
+        "classes": COCOLOFA_FALLACY_CLASSES,
+        "display_name": "CoCoLoFa Dev Sample",
+        "is_triplets": False,
+        "is_negatives_only": False,
+        "allow_abstention": None,
+    },
     "scheme_foils": {
         "filename": "scheme_foils_cocolofa.json",
         "classes": COCOLOFA_FALLACY_CLASSES,
@@ -228,9 +244,22 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--dataset",
-        choices=["all", "eval_suite", "triplets", "cocolofa", "cocolofa_full", "scheme_foils"],
+        choices=[
+            "all",
+            "eval_suite",
+            "dev_suite",
+            "triplets",
+            "cocolofa",
+            "cocolofa_full",
+            "cocolofa_dev",
+            "cocolofa_dev_sample",
+            "scheme_foils",
+        ],
         default="all",
-        help="Dataset selection ('eval_suite' runs triplets + cocolofa_full + scheme_foils; 'all' runs triplets + cocolofa sample)",
+        help=(
+            "Dataset selection ('dev_suite' runs triplets + cocolofa_dev_sample + scheme_foils; "
+            "'eval_suite' runs triplets + cocolofa_full + scheme_foils; 'all' runs triplets + cocolofa sample)"
+        ),
     )
     parser.add_argument(
         "--limit",
@@ -255,6 +284,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Disable cross-model Gemini cache sharing and automatic fallback rotation",
     )
+    parser.add_argument(
+        "--disable-thinking",
+        action="store_true",
+        help="Send chat_template_kwargs={'enable_thinking': False} (for Qwen3 / Qwen3.5 non-thinking inference)",
+    )
     return parser
 
 
@@ -267,6 +301,7 @@ def main() -> None:
         cache_path=str(PROJECT_ROOT / "cache" / "llm_cache.db"),
         strict_model=args.strict_model,
         max_tokens=args.max_tokens,
+        disable_thinking=args.disable_thinking,
     )
     results_dir = PROJECT_ROOT / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
@@ -280,7 +315,7 @@ def main() -> None:
         "run_config": llm.decoding_metadata(),
     }
     all_predictions: dict[str, dict] = {}
-    if args.dataset not in ("all", "eval_suite") and not args.limit:
+    if args.dataset not in ("all", "eval_suite", "dev_suite") and not args.limit:
         if metrics_file.exists():
             try:
                 existing_m = json.loads(metrics_file.read_text(encoding="utf-8"))
@@ -302,6 +337,8 @@ def main() -> None:
         selected_keys = ["triplets", "cocolofa"]
     elif args.dataset == "eval_suite":
         selected_keys = ["triplets", "cocolofa_full", "scheme_foils"]
+    elif args.dataset == "dev_suite":
+        selected_keys = ["triplets", "cocolofa_dev_sample", "scheme_foils"]
     else:
         selected_keys = [args.dataset]
 

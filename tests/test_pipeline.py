@@ -120,6 +120,29 @@ def test_datasets_integrity_and_balance():
     for cls in COCOLOFA_FALLACY_CLASSES:
         assert sf_classes[cls] >= 70
 
+    cocolofa_dev_path = PROJECT_ROOT / "data" / "cocolofa_dev.json"
+    cocolofa_dev = json.loads(cocolofa_dev_path.read_text(encoding="utf-8"))
+    assert len(cocolofa_dev) == 1538
+    dev_ids = {c["id"] for c in cocolofa_dev}
+    test_ids = {c["id"] for c in cocolofa_full}
+    assert len(dev_ids) == 1538
+    assert dev_ids.isdisjoint(test_ids)
+    dev_counts = Counter(c["true_label"] for c in cocolofa_dev)
+    assert dev_counts["Valid"] == 611
+    assert sum(dev_counts[cls] for cls in COCOLOFA_FALLACY_CLASSES) == 927
+
+    cocolofa_dev_sample_path = PROJECT_ROOT / "data" / "cocolofa_dev_sample.json"
+    cocolofa_dev_sample = json.loads(cocolofa_dev_sample_path.read_text(encoding="utf-8"))
+    assert len(cocolofa_dev_sample) == 520
+    dev_sample_ids = {c["id"] for c in cocolofa_dev_sample}
+    assert len(dev_sample_ids) == 520
+    assert dev_sample_ids.issubset(dev_ids)
+    assert dev_sample_ids.isdisjoint(test_ids)
+    dev_sample_counts = Counter(c["true_label"] for c in cocolofa_dev_sample)
+    assert dev_sample_counts["Valid"] == 200
+    for cls in COCOLOFA_FALLACY_CLASSES:
+        assert dev_sample_counts[cls] == 40
+
 
 def test_llm_client_cache_and_json_extraction(tmp_path: Path):
     """Verify markdown code-fence stripping and SQLite response caching."""
@@ -1492,6 +1515,131 @@ def test_complete_json_breaks_greedy_truncation_loop_with_retry_temperature(tmp_
     assert seen_calls[1][0] > 0.0
     assert "english" in seen_calls[1][1].lower()
     assert client.get_usage_stats()["json_retries"] == 1
+
+
+def test_build_cocolofa_dev_and_dev_sample_from_local_source(tmp_path: Path):
+    """Verify CoCoLoFa dev and stratified dev-sample builders preserve parent context and class balance."""
+    from scripts.prepare_datasets import build_cocolofa_dev, build_cocolofa_dev_sample
+
+    comments = []
+    cid = 1
+    for raw_f in (
+        "appeal to authority",
+        "appeal to majority",
+        "appeal to nature",
+        "appeal to tradition",
+        "appeal to worse problems",
+        "false dilemma",
+        "hasty generalization",
+        "slippery slope",
+    ):
+        for i in range(3):
+            comments.append({"id": cid, "comment": f"{raw_f} example {i}", "fallacy": raw_f, "respond_to": ""})
+            cid += 1
+    for i in range(5):
+        comments.append({"id": cid, "comment": f"Valid comment {i}", "fallacy": "none", "respond_to": 1 if i == 0 else ""})
+        cid += 1
+
+    raw_articles = [{"id": 77, "title": "Dev Article", "content": "<p>Article body text.</p>", "comments": comments}]
+    src = tmp_path / "dev.json"
+    out_dev = tmp_path / "cocolofa_dev.json"
+    out_sample = tmp_path / "cocolofa_dev_sample.json"
+    src.write_text(json.dumps(raw_articles), encoding="utf-8")
+
+    dev_items = build_cocolofa_dev(output_path=str(out_dev), source_path=str(src), max_body_chars=1500)
+    assert len(dev_items) == 29
+    assert out_dev.exists()
+    assert any(it["parent_comment"] != "" for it in dev_items)
+
+    sample_items = build_cocolofa_dev_sample(
+        output_path=str(out_sample),
+        source_path=str(src),
+        seed=42,
+        fallacy_per_class=2,
+        valid_count=3,
+    )
+    assert len(sample_items) == 19
+    assert out_sample.exists()
+    counts = Counter(it["true_label"] for it in sample_items)
+    assert counts["Valid"] == 3
+    for cls in COCOLOFA_FALLACY_CLASSES:
+        assert counts[cls] == 2
+
+
+def test_run_experiments_supports_cocolofa_dev_and_dev_suite():
+    """Verify run_experiments registers cocolofa_dev, cocolofa_dev_sample, and dev_suite CLI options."""
+    from scripts.run_experiments import DATASET_SPECS, build_arg_parser
+
+    assert DATASET_SPECS["cocolofa_dev"]["filename"] == "cocolofa_dev.json"
+    assert DATASET_SPECS["cocolofa_dev_sample"]["filename"] == "cocolofa_dev_sample.json"
+    for choice in ("cocolofa_dev", "cocolofa_dev_sample", "dev_suite"):
+        parsed = build_arg_parser().parse_args(["--dataset", choice])
+        assert parsed.dataset == choice
+
+
+def test_llm_client_disable_thinking_payload_cache_and_null_content(tmp_path: Path):
+    """Verify disable_thinking sends chat_template_kwargs, isolates cache keys, and retries null content."""
+    from scripts.run_experiments import build_arg_parser
+
+    assert build_arg_parser().parse_args([]).disable_thinking is False
+    assert build_arg_parser().parse_args(["--disable-thinking"]).disable_thinking is True
+
+    received_bodies = []
+
+    class ThinkingHandler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+            received_bodies.append(body)
+            if len(received_bodies) == 1:
+                resp_obj = {"choices": [{"message": {"content": None, "reasoning": "cut off"}}]}
+            else:
+                resp_obj = {"choices": [{"message": {"content": '{"predicted_label": "Valid"}'}}]}
+            resp = json.dumps(resp_obj).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(resp)))
+            self.end_headers()
+            self.wfile.write(resp)
+
+        def log_message(self, format, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), ThinkingHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        cache_file = tmp_path / "think_cache.db"
+        client_off = LLMClient(
+            model="Qwen/Qwen3.5-9B",
+            base_url=f"http://127.0.0.1:{port}/v1",
+            cache_path=str(cache_file),
+            disable_thinking=True,
+        )
+        out = client_off.complete_json("sys", "test prompt")
+        assert out == {"predicted_label": "Valid"}
+        assert len(received_bodies) == 2
+        assert all(b.get("chat_template_kwargs") == {"enable_thinking": False} for b in received_bodies)
+        assert client_off.decoding_metadata()["disable_thinking"] is True
+
+        # Default disable_thinking=False does not send chat_template_kwargs and does not collide in cache
+        client_default = LLMClient(
+            model="Qwen/Qwen3.5-9B",
+            base_url=f"http://127.0.0.1:{port}/v1",
+            cache_path=str(cache_file),
+            disable_thinking=False,
+        )
+        out2 = client_default.complete_json("sys", "test prompt")
+        assert out2 == {"predicted_label": "Valid"}
+        assert len(received_bodies) == 3
+        assert "chat_template_kwargs" not in received_bodies[2]
+        assert client_default.decoding_metadata()["disable_thinking"] is False
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 
 
 

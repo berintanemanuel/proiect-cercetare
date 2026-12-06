@@ -230,6 +230,7 @@ class LLMClient:
         transport: Callable[[list[dict[str, str]], str, float], str] | None = None,
         strict_model: bool = False,
         max_tokens: int | None = None,
+        disable_thinking: bool = False,
     ) -> None:
         load_dotenv_file()
         self.model = model or os.environ.get("LLM_MODEL", "gemini-3-flash-preview")
@@ -237,6 +238,7 @@ class LLMClient:
         self.transport = transport
         self.strict_model = strict_model
         self.max_tokens = max_tokens
+        self.disable_thinking = bool(disable_thinking)
         self.endpoint, self.api_key = _resolve_endpoint_and_key(self.model, api_key, base_url)
         self._exhausted_models: set[str] = set()
         self._lock = threading.Lock()
@@ -321,6 +323,7 @@ class LLMClient:
             ),
             "max_tokens": self.max_tokens,
             "strict_model": self.strict_model,
+            "disable_thinking": self.disable_thinking,
         }
 
     def _init_db(self) -> None:
@@ -355,8 +358,15 @@ class LLMClient:
 
     def _make_cache_key(self, messages: list[dict[str, str]], model_override: str | None = None) -> str:
         target_model = model_override or self.model
+        key_obj: dict[str, object] = {
+            "model": target_model,
+            "temperature": self.temperature,
+            "messages": messages,
+        }
+        if self.disable_thinking:
+            key_obj["disable_thinking"] = True
         payload = json.dumps(
-            {"model": target_model, "temperature": self.temperature, "messages": messages},
+            key_obj,
             sort_keys=True,
             ensure_ascii=False,
         )
@@ -588,6 +598,8 @@ class LLMClient:
             }
             if self.max_tokens is not None:
                 payload_obj["max_tokens"] = self.max_tokens
+            if self.disable_thinking:
+                payload_obj["chat_template_kwargs"] = {"enable_thinking": False}
             body = json.dumps(payload_obj).encode("utf-8")
 
             req = urllib.request.Request(
@@ -608,7 +620,7 @@ class LLMClient:
                 self._thread_local.last_http_usage = _parse_usage(data.get("usage"))
                 if is_gemini:
                     time.sleep(3.0)  # Smoothly pace live requests under free-tier 15 RPM limit
-                return data["choices"][0]["message"]["content"]
+                return data["choices"][0]["message"].get("content") or ""
             except urllib.error.HTTPError as err:
                 error_body = err.read().decode("utf-8", errors="replace")
                 # Only switch model permanently if its DAILY quota (GenerateRequestsPerDay) is exhausted
