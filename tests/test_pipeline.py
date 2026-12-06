@@ -1468,6 +1468,33 @@ def test_extract_json_handles_raw_newlines_and_unescaped_inner_quotes():
     }
 
 
+def test_complete_json_breaks_greedy_truncation_loop_with_retry_temperature(tmp_path: Path):
+    """Verify complete_json bumps temperature and adds concise-English reminder on retries to break truncation loops."""
+    seen_calls = []
+
+    def looping_transport(messages, model, temperature):
+        seen_calls.append((temperature, messages[-1]["content"]))
+        if temperature == 0.0:
+            # Simulates Qwen2.5 greedy code-switching & max_tokens truncation
+            return '{"predicted_label": "Appeal to Tradition", "explanation": "The argument relies on tradition and延续这一逻辑...'
+        return '{"predicted_label": "Appeal to Tradition", "explanation": "Relies on past habit without current justification."}'
+
+    client = LLMClient(
+        model="Qwen/Qwen2.5-7B-Instruct",
+        temperature=0.0,
+        cache_path=str(tmp_path / "retry_temp.db"),
+        transport=looping_transport,
+    )
+    res = client.complete_json("sys", "classify this item")
+    assert res["predicted_label"] == "Appeal to Tradition"
+    assert len(seen_calls) == 2
+    assert seen_calls[0][0] == 0.0
+    assert seen_calls[1][0] > 0.0
+    assert "english" in seen_calls[1][1].lower()
+    assert client.get_usage_stats()["json_retries"] == 1
+
+
+
 
 
 

@@ -442,19 +442,28 @@ class LLMClient:
         with self._lock, self._connect() as conn:
             conn.execute(f"DELETE FROM responses WHERE cache_key IN ({placeholders})", keys)
 
+    def _effective_temperature(self) -> float:
+        override = getattr(self._thread_local, "temperature_override", None)
+        return self.temperature if override is None else float(override)
+
     def _invoke_model(self, messages: list[dict[str, str]]) -> str:
         if self.transport is not None:
-            return self.transport(messages, self.model, self.temperature)
+            return self.transport(messages, self.model, self._effective_temperature())
         return self._http_call(messages)
 
     def _invoke_model_with_meta(
         self,
         messages: list[dict[str, str]],
+        temperature_override: float | None = None,
     ) -> tuple[str, dict[str, int] | None, float]:
         self._thread_local.last_http_usage = None
         self._thread_local.last_http_latency_ms = None
+        self._thread_local.temperature_override = temperature_override
         t0 = time.perf_counter()
-        raw_text = self._invoke_model(messages)
+        try:
+            raw_text = self._invoke_model(messages)
+        finally:
+            self._thread_local.temperature_override = None
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         http_lat = getattr(self._thread_local, "last_http_latency_ms", None)
         http_usage = getattr(self._thread_local, "last_http_usage", None)
@@ -504,23 +513,30 @@ class LLMClient:
                 self._delete_cached_responses(base_messages)
 
         last_err: Exception | None = None
-        for attempt in range(3):
+        for attempt in range(4):
             if attempt == 0:
                 messages = base_messages
+                temp_override = None
             else:
                 with self._lock:
                     self._stats["json_retries"] += 1
+                temp_override = round(min(0.7, max(self.temperature, 0.2 * attempt)), 2)
                 messages = [
                     {"role": "system", "content": system_prompt},
                     {
                         "role": "user",
                         "content": (
                             f"{user_prompt}\n\n"
-                            "IMPORTANT: Return ONLY one valid JSON object with all keys and string values properly double-quoted."
+                            "IMPORTANT: Respond in English ONLY with ONE concise, complete valid JSON object "
+                            "(keep explanation/reasoning/evidence brief so it never truncates). "
+                            "Properly double-quote all keys and string values."
                         ),
                     },
                 ]
-            raw_text, usage, lat_ms = self._invoke_model_with_meta(messages)
+            raw_text, usage, lat_ms = self._invoke_model_with_meta(
+                messages,
+                temperature_override=temp_override,
+            )
             with self._lock:
                 self._stats["live_calls"] += 1
                 self._record_usage_unlocked(usage, lat_ms)
@@ -568,7 +584,7 @@ class LLMClient:
             payload_obj: dict[str, object] = {
                 "model": model_name,
                 "messages": messages,
-                "temperature": self.temperature,
+                "temperature": self._effective_temperature(),
             }
             if self.max_tokens is not None:
                 payload_obj["max_tokens"] = self.max_tokens
