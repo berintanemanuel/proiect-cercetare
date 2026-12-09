@@ -19,6 +19,7 @@ from src.taxonomy import FALLACY_TO_SCHEME
 
 COCOLOFA_TEST_URL = "https://raw.githubusercontent.com/Crowd-AI-Lab/cocolofa/main/test.json"
 COCOLOFA_DEV_URL = "https://raw.githubusercontent.com/Crowd-AI-Lab/cocolofa/main/dev.json"
+COCOLOFA_TRAIN_URL = "https://raw.githubusercontent.com/Crowd-AI-Lab/cocolofa/main/train.json"
 SCHEME_FOILS_COCOLOFA_URL = (
     "https://raw.githubusercontent.com/fine2006/the-concealment-hypothesis/main/cocolofa_task5_final.csv"
 )
@@ -177,6 +178,24 @@ def build_cocolofa_dev(
     return items
 
 
+def build_cocolofa_train(
+    output_path: str = "data/cocolofa_train.json",
+    source_path: str | None = None,
+    max_body_chars: int = 1500,
+) -> list[dict]:
+    """Build the complete official CoCoLoFa train split (5,370 items: 3,168 fallacies + 2,202 Valid)."""
+    articles = _load_cocolofa_articles(source_path=source_path, default_url=COCOLOFA_TRAIN_URL)
+    items = parse_cocolofa_articles(
+        articles,
+        max_body_chars=max_body_chars,
+        include_parent_field=True,
+    )
+    out_file = Path(output_path)
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    out_file.write_text(json.dumps(items, indent=2, ensure_ascii=False), encoding="utf-8")
+    return items
+
+
 def build_cocolofa_dev_sample(
     output_path: str = "data/cocolofa_dev_sample.json",
     source_path: str | None = None,
@@ -266,17 +285,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Build benchmark datasets under data/.")
     parser.add_argument("--cocolofa-source", type=str, default=None, help="Optional local CoCoLoFa test.json path")
     parser.add_argument("--cocolofa-dev-source", type=str, default=None, help="Optional local CoCoLoFa dev.json path")
+    parser.add_argument("--cocolofa-train-source", type=str, default=None, help="Optional local CoCoLoFa train.json path")
     parser.add_argument("--cocolofa-sample", action="store_true", help="Rebuild data/cocolofa_sample.json (N=200)")
     parser.add_argument("--cocolofa-full", action="store_true", help="Build data/cocolofa_full_test.json (N=798)")
     parser.add_argument("--cocolofa-dev", action="store_true", help="Build data/cocolofa_dev.json (N=1538)")
     parser.add_argument("--cocolofa-dev-sample", action="store_true", help="Build data/cocolofa_dev_sample.json (N=520)")
+    parser.add_argument("--cocolofa-train", action="store_true", help="Build data/cocolofa_train.json (N=5370)")
     parser.add_argument("--scheme-foils", action="store_true", help="Build data/scheme_foils_cocolofa.json (N=655)")
     parser.add_argument("--scheme-foils-source", type=str, default=None, help="Optional local cocolofa_task5_final.csv path")
     args = parser.parse_args()
 
     project_root = Path(__file__).resolve().parent.parent
     run_sample = args.cocolofa_sample or not (
-        args.cocolofa_full or args.cocolofa_dev or args.cocolofa_dev_sample or args.scheme_foils
+        args.cocolofa_full or args.cocolofa_dev or args.cocolofa_dev_sample or args.cocolofa_train or args.scheme_foils
     )
     if run_sample:
         sample_path = project_root / "data" / "cocolofa_sample.json"
@@ -296,6 +317,10 @@ if __name__ == "__main__":
             str(dev_sample_path), source_path=args.cocolofa_dev_source
         )
         print(f"Saved {len(dev_sample_items)} CoCoLoFa stratified dev sample instances to {dev_sample_path}")
+    if args.cocolofa_train:
+        train_path = project_root / "data" / "cocolofa_train.json"
+        train_items = build_cocolofa_train(str(train_path), source_path=args.cocolofa_train_source)
+        print(f"Saved {len(train_items)} CoCoLoFa train instances to {train_path}")
     if args.scheme_foils:
         sf_path = project_root / "data" / "scheme_foils_cocolofa.json"
         sf_items = build_scheme_foils_cocolofa(str(sf_path), source_path=args.scheme_foils_source)

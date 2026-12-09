@@ -1792,3 +1792,57 @@ def test_vbc_prompts_are_theory_driven_and_class_agnostic(tmp_path: Path):
         assert '"verifications"' in step2_user
         assert step2_user.index("author_premise") < step2_user.index("instantiated_scheme")
         assert step2_user.index("instantiated_scheme") < step2_user.index('"verifications"')
+
+
+def test_build_cocolofa_train_from_local_source(tmp_path: Path):
+    """Verify CoCoLoFa train builder parses local train.json with parent comments, disjoint IDs, and gitignore."""
+    from scripts.prepare_datasets import COCOLOFA_TRAIN_URL, build_cocolofa_train
+
+    assert COCOLOFA_TRAIN_URL.endswith("/train.json")
+
+    raw_articles = [
+        {
+            "id": 999201,
+            "title": "Train Article",
+            "content": "<p>" + ("context " * 220) + "</p>",
+            "comments": [
+                {"id": 999001, "comment": "Parent train comment.", "fallacy": "none", "respond_to": ""},
+                {
+                    "id": 999002,
+                    "comment": "An authority declared it so it must be right.",
+                    "fallacy": "appeal to authority",
+                    "respond_to": 999001,
+                },
+            ],
+        }
+    ]
+    src = tmp_path / "train.json"
+    out = tmp_path / "cocolofa_train.json"
+    src.write_text(json.dumps(raw_articles), encoding="utf-8")
+
+    items = build_cocolofa_train(output_path=str(out), source_path=str(src), max_body_chars=1500)
+    assert len(items) == 2
+    assert out.exists()
+    assert items[0]["id"] == "cocolofa_999001"
+    assert items[0]["true_label"] == "Valid"
+    assert items[0]["parent_comment"] == ""
+    assert items[1]["id"] == "cocolofa_999002"
+    assert items[1]["true_label"] == "Appeal to Authority"
+    assert items[1]["parent_comment"] == "Parent train comment."
+    assert 'Replying to comment: "Parent train comment."' in items[1]["context"]
+
+    # Verify synthetic train IDs (and local built cocolofa_train.json if present) are disjoint from dev/test
+    dev_ids = {x["id"] for x in json.loads((PROJECT_ROOT / "data" / "cocolofa_dev.json").read_text(encoding="utf-8"))}
+    test_ids = {x["id"] for x in json.loads((PROJECT_ROOT / "data" / "cocolofa_full_test.json").read_text(encoding="utf-8"))}
+    train_ids = {x["id"] for x in items}
+    assert train_ids.isdisjoint(dev_ids)
+    assert train_ids.isdisjoint(test_ids)
+    local_train = PROJECT_ROOT / "data" / "cocolofa_train.json"
+    if local_train.exists():
+        real_train_ids = {x["id"] for x in json.loads(local_train.read_text(encoding="utf-8"))}
+        assert real_train_ids.isdisjoint(dev_ids)
+        assert real_train_ids.isdisjoint(test_ids)
+
+    gitignore = (PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8")
+    assert "data/cocolofa_train.json" in gitignore
+

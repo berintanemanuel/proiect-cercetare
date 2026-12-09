@@ -21,6 +21,7 @@ env/
 # Local LLM response cache and run backups
 cache/
 results_backup/
+data/cocolofa_train.json
 *.db
 *.sqlite
 *.sqlite3
