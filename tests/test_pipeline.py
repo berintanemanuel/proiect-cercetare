@@ -186,15 +186,44 @@ def test_vbc_decision_rule_and_classifiers(tmp_path: Path):
             return (
                 '{"primary_scheme": "authority_citation", '
                 '"secondary_scheme": "popular_consensus", '
-                '"author_stance": "asserting", '
                 '"rationale": "Cites Dr. Meyer"}'
             )
         if "VBC STEP 2" in prompt:
             if "quantum chemist" in prompt:
-                return '{"verifications": [{"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Violated", "evidence": "Quantum chemist, not virologist"}, {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Violated", "evidence": "Contradicted by trials"}]}'
+                return json.dumps(
+                    {
+                        "author_premise": "Dr. Meyer says vitamin C cures viruses.",
+                        "author_conclusion": "Vitamin C cures viruses.",
+                        "instantiated_scheme": "authority_citation",
+                        "verifications": [
+                            {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Violated", "evidence": "Quantum chemist, not virologist"},
+                            {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Violated", "evidence": "Contradicted by trials"},
+                        ],
+                    }
+                )
             if "clinical immunology" in prompt:
-                return '{"verifications": [{"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Satisfied", "evidence": "Immunologist"}, {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": "Replicated meta-analysis"}]}'
-            return '{"verifications": [{"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Not Mentioned", "evidence": "No background"}, {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Not Mentioned", "evidence": "No context"}]}'
+                return json.dumps(
+                    {
+                        "author_premise": "Dr. Meyer says vitamin C cures viruses.",
+                        "author_conclusion": "Vitamin C cures viruses.",
+                        "instantiated_scheme": "authority_citation",
+                        "verifications": [
+                            {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Satisfied", "evidence": "Immunologist"},
+                            {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": "Replicated meta-analysis"},
+                        ],
+                    }
+                )
+            return json.dumps(
+                {
+                    "author_premise": "Dr. Meyer says vitamin C cures viruses.",
+                    "author_conclusion": "Vitamin C cures viruses.",
+                    "instantiated_scheme": "authority_citation",
+                    "verifications": [
+                        {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Not Mentioned", "evidence": "No background"},
+                        {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Not Mentioned", "evidence": "No context"},
+                    ],
+                }
+            )
         return '{"predicted_label": "Appeal to Authority", "reasoning": "Cites authority", "explanation": "Cites authority"}'
 
     llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
@@ -202,8 +231,12 @@ def test_vbc_decision_rule_and_classifiers(tmp_path: Path):
     supp = {"id": "t01_supp", "triplet_id": "t01", "condition": "supporting", "argument": "Dr. Meyer says vitamin C cures viruses.", "context": "Specialized in clinical immunology.", "true_label": "Valid"}
     und = {"id": "t01_und", "triplet_id": "t01", "condition": "undermining", "argument": "Dr. Meyer says vitamin C cures viruses.", "context": "He is a quantum chemist.", "true_label": "Appeal to Authority"}
 
-    assert classify_vbc(bare, llm)["predicted_fine_label"] == "Not Enough Context"
-    assert classify_vbc(bare, llm)["predicted_label"] == "Valid"
+    res_bare = classify_vbc(bare, llm)
+    assert res_bare["predicted_fine_label"] == "Not Enough Context"
+    assert res_bare["predicted_label"] == "Valid"
+    assert res_bare["author_premise"] == "Dr. Meyer says vitamin C cures viruses."
+    assert res_bare["author_conclusion"] == "Vitamin C cures viruses."
+    assert "author_stance" not in res_bare
     assert classify_vbc(supp, llm)["predicted_label"] == "Valid"
     assert classify_vbc(und, llm)["predicted_label"] == "Appeal to Authority"
 
@@ -412,11 +445,20 @@ def test_vbc_candidate_classes_filtering_and_no_abstention_with_context(tmp_path
             return (
                 '{"primary_scheme": "naturalness_appeal", '
                 '"secondary_scheme": "tradition_appeal", '
-                '"author_stance": "asserting", '
                 '"rationale": "Appeals to nature"}'
             )
         if "VBC STEP 2" in prompt:
-            return '{"verifications": [{"scheme_id": "naturalness_appeal", "question_id": "q_9_1", "state": "Not Mentioned", "evidence": "No warrant provided"}, {"scheme_id": "naturalness_appeal", "question_id": "q_9_2", "state": "Satisfied", "evidence": "Ok"}]}'
+            return json.dumps(
+                {
+                    "author_premise": "Censorship is unnatural.",
+                    "author_conclusion": "Censorship is always wrong.",
+                    "instantiated_scheme": "naturalness_appeal",
+                    "verifications": [
+                        {"scheme_id": "naturalness_appeal", "question_id": "q_9_1", "state": "Not Mentioned", "evidence": "No warrant provided"},
+                        {"scheme_id": "naturalness_appeal", "question_id": "q_9_2", "state": "Satisfied", "evidence": "Ok"},
+                    ],
+                }
+            )
         return '{"predicted_label": "Valid"}'
 
     llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
@@ -467,8 +509,8 @@ def test_strict_model_disables_cross_model_cache_and_fallback(tmp_path: Path, mo
     assert strict.model == "gemini-3.5-flash-lite"
 
 
-def test_vbc_step1_top2_routing_stance_and_deduplication(tmp_path: Path):
-    """Verify Step 1 removes 'none', filters schemes, deduplicates p2, and normalizes stance."""
+def test_vbc_step1_top2_routing_and_deduplication(tmp_path: Path):
+    """Verify Step 1 removes 'none' and author_stance, filters schemes, and deduplicates p2."""
     seen_prompts = []
 
     def mock_transport(messages, model, temperature):
@@ -478,252 +520,265 @@ def test_vbc_step1_top2_routing_stance_and_deduplication(tmp_path: Path):
             return (
                 '{"primary_scheme": "sample_generalization", '
                 '"secondary_scheme": "sample_generalization", '
-                '"author_stance": "Quoting another commenter", '
-                '"rationale": "Quotes a hasty generalization."}'
+                '"rationale": "Duplicate routing."}'
             )
-        if "invalid_stance" in prompt:
+        if "excluded_scheme" in prompt:
             return (
                 '{"primary_scheme": "causal_claim", '
                 '"secondary_scheme": "naturalness_appeal", '
-                '"author_stance": null, '
                 '"rationale": "Blends causal and nature cues."}'
+            )
+        if "null_rationale" in prompt:
+            return (
+                '{"primary_scheme": "popular_consensus", '
+                '"secondary_scheme": "disjunctive_framing", '
+                '"rationale": null}'
             )
         return (
             '{"primary_scheme": "sample_generalization", '
             '"secondary_scheme": "consequence_chain", '
-            '"author_stance": "asserting", '
             '"rationale": "Anecdote plus slippery slope."}'
         )
 
     llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
 
-    # 1. Filtered classes (CoCoLoFa 8-class) excludes causal_claim and 'none'
+    # 1. Filtered classes (CoCoLoFa 8-class) excludes causal_claim, 'none', and author_stance
     item_filtered = {"id": "c1", "argument": "One bad app means all bans lead to tyranny.", "context": "News."}
     res_filtered = run_vbc_step1(item_filtered, llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
     assert '"none"' not in seen_prompts[0].lower()
     assert "causal_claim" not in seen_prompts[0]
+    assert "author_stance" not in seen_prompts[0].lower()
+    assert "rebutting_or_quoting" not in seen_prompts[0].lower()
     assert "target argument's author" in seen_prompts[0].lower()
     assert res_filtered == {
         "primary_scheme": "sample_generalization",
         "secondary_scheme": "consequence_chain",
         "candidate_schemes": ["sample_generalization", "consequence_chain"],
-        "author_stance": "asserting",
         "rationale": "Anecdote plus slippery slope.",
     }
+    assert "author_stance" not in res_filtered
 
-    # 2. Duplicate p2 == p1 collapses secondary_scheme to 'none', plus quoting stance normalization
+    # 2. Duplicate p2 == p1 collapses secondary_scheme to 'none'
     item_dup = {"id": "c2", "argument": "dup_test argument", "context": "Reply context."}
     res_dup = run_vbc_step1(item_dup, llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
     assert res_dup["primary_scheme"] == "sample_generalization"
     assert res_dup["secondary_scheme"] == "none"
     assert res_dup["candidate_schemes"] == ["sample_generalization"]
-    assert res_dup["author_stance"] == "rebutting_or_quoting"
 
-    # 3. Excluded scheme hallucinated in p1 under COCOLOFA_FALLACY_CLASSES + null stance -> asserting
-    item_excl = {"id": "c3", "argument": "invalid_stance argument", "context": "Context."}
+    # 3. Excluded scheme hallucinated in p1 under COCOLOFA_FALLACY_CLASSES normalizes to 'none'
+    item_excl = {"id": "c3", "argument": "excluded_scheme argument", "context": "Context."}
     res_excl = run_vbc_step1(item_excl, llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
     assert res_excl["primary_scheme"] == "none"
     assert res_excl["secondary_scheme"] == "naturalness_appeal"
     assert res_excl["candidate_schemes"] == ["naturalness_appeal"]
-    assert res_excl["author_stance"] == "asserting"
 
-    # 4. Refuting/questioning stance strings normalize to rebutting_or_quoting, and null rationale -> ""
-    def stance_transport(messages, model, temperature):
-        prompt = messages[-1]["content"]
-        if "question_case" in prompt:
-            return '{"primary_scheme": "popular_consensus", "secondary_scheme": "false_dilemma", "author_stance": "Questioning parent claim", "rationale": null}'
-        return '{"primary_scheme": "popular_consensus", "secondary_scheme": "disjunctive_framing", "author_stance": "Refuting opponent", "rationale": "Refutes."}'
-
-    stance_llm = LLMClient(cache_path=str(tmp_path / "stance_cache.db"), transport=stance_transport)
-    res_ref = run_vbc_step1({"id": "c4", "argument": "refute_case", "context": "Ctx"}, stance_llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
-    assert res_ref["author_stance"] == "rebutting_or_quoting"
-    res_q = run_vbc_step1({"id": "c5", "argument": "question_case", "context": "Ctx"}, stance_llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
-    assert res_q["author_stance"] == "rebutting_or_quoting"
-    assert res_q["rationale"] == ""
+    # 4. Null rationale normalizes to empty string
+    item_null = {"id": "c4", "argument": "null_rationale argument", "context": "Ctx"}
+    res_null = run_vbc_step1(item_null, llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
+    assert res_null["rationale"] == ""
 
 
-def test_vbc_step2_joint_verification_and_alignment(tmp_path: Path):
-    """Verify Step 2 parses scheme_usage separately from strict evidence verification and aligns output."""
+def test_vbc_step2_reconstruct_and_verify_single_scheme(tmp_path: Path):
+    """Verify Step 2 reconstructs premise/conclusion, selects one scheme or 'none', and aligns only its 2 CQs."""
     calls = []
 
     def mock_transport(messages, model, temperature):
         prompt = messages[-1]["content"]
         calls.append(prompt)
-        if "omitted_usage" in prompt:
+        if "noisy_none_case" in prompt:
             return json.dumps(
                 {
+                    "author_premise": None,
+                    "author_conclusion": "Plain disagreement.",
+                    "instantiated_scheme": "none (neither sample_generalization nor consequence_chain)",
+                    "verifications": [],
+                }
+            )
+        if "none_case" in prompt:
+            return json.dumps(
+                {
+                    "author_premise": "The parent commenter predicted economic collapse.",
+                    "author_conclusion": "The parent commenter's prediction makes no sense.",
+                    "instantiated_scheme": "none",
                     "verifications": [
-                        {"question_id": "q_5_1", "state": "Violated", "evidence": None},
-                        {"question_id": "q_4_2", "state": "Satisfied", "evidence": "Multiple sources cited"},
-                        {"question_id": " Q_4_1 ", "state": "Satisfied", "evidence": "Survey data given"},
-                    ]
+                        {"scheme_id": "sample_generalization", "question_id": "q_4_1", "state": "Violated", "evidence": "Stray"},
+                    ],
+                }
+            )
+        if "invalid_scheme_case" in prompt:
+            return json.dumps(
+                {
+                    "author_premise": "A happened before B.",
+                    "author_conclusion": "A caused B.",
+                    "instantiated_scheme": "causal_claim",
+                    "verifications": [
+                        {"scheme_id": "causal_claim", "question_id": "q_6_1", "state": "Violated", "evidence": "Not a candidate"},
+                    ],
                 }
             )
         return json.dumps(
             {
-                "scheme_usage": {
-                    "sample_generalization": False,
-                    "consequence_chain": True,
-                },
+                "author_premise": "Three stores closed.",
+                "author_conclusion": "The entire city economy will soon collapse.",
+                "instantiated_scheme": "consequence_chain",
                 "verifications": [
-                    {"question_id": "q_5_1", "state": "Violated", "evidence": None},
-                    {"question_id": "q_4_2", "state": "Satisfied", "evidence": "Multiple sources cited"},
-                    {"question_id": " Q_4_1 ", "state": "Satisfied", "evidence": "Survey data given"},
+                    {"scheme_id": "sample_generalization", "question_id": "q_4_1", "state": "Violated", "evidence": "Should be ignored"},
+                    {"question_id": " Q_5_1 ", "state": "Violated", "evidence": None},
                 ],
             }
         )
 
     llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
-    item = {"id": "x1", "argument": "Arg", "context": "Ctx"}
+    item = {"id": "x1", "argument": "Three stores closed, so the economy will collapse.", "context": "City GDP grew 3%."}
 
-    # Empty / 'none' schemes make zero LLM calls
-    assert run_vbc_step2(item, [], llm) == []
-    assert run_vbc_step2(item, ["none"], llm) == []
+    # 1. Empty / 'none' schemes make zero LLM calls and return empty structured Step 2 result
+    empty_expected = {
+        "author_premise": "",
+        "author_conclusion": "",
+        "instantiated_scheme": "none",
+        "verifications": [],
+    }
+    assert run_vbc_step2(item, [], llm) == empty_expected
+    assert run_vbc_step2(item, ["none"], llm) == empty_expected
     assert len(calls) == 0
 
-    # Joint 2-scheme verification makes 1 LLM call, attaches used_by_author, and avoids the old loophole wording
+    # 2. Single-call reconstruction + selection of secondary scheme aligns ONLY that scheme's 2 CQs
     res = run_vbc_step2(item, ["sample_generalization", "consequence_chain"], llm)
     assert len(calls) == 1
     assert "sample_generalization" in calls[0]
     assert "consequence_chain" in calls[0]
-    assert "target argument's author" in calls[0].lower()
-    assert "valid observation" not in calls[0].lower()
-    assert "scheme_usage" in calls[0]
-    assert [v["question_id"] for v in res] == ["q_4_1", "q_4_2", "q_5_1", "q_5_2"]
-    assert [v["scheme_id"] for v in res] == [
-        "sample_generalization",
-        "sample_generalization",
-        "consequence_chain",
-        "consequence_chain",
-    ]
-    assert [v["used_by_author"] for v in res] == [False, False, True, True]
-    assert res[0]["state"] == "Satisfied"
-    assert res[2]["state"] == "Violated"
-    assert res[2]["evidence"] == ""
-    assert res[3]["state"] == "Not Mentioned"
-    assert res[3]["evidence"] == ""
+    assert "author_premise" in calls[0]
+    assert "author_conclusion" in calls[0]
+    assert "instantiated_scheme" in calls[0]
+    assert "scheme_usage" not in calls[0]
+    assert "used_by_author" not in calls[0]
 
-    # Missing scheme_usage defaults used_by_author to True for safety
-    res_omitted = run_vbc_step2(
-        {"id": "x2", "argument": "omitted_usage Arg", "context": "Ctx"},
+    assert res["author_premise"] == "Three stores closed."
+    assert res["author_conclusion"] == "The entire city economy will soon collapse."
+    assert res["instantiated_scheme"] == "consequence_chain"
+    assert [v["question_id"] for v in res["verifications"]] == ["q_5_1", "q_5_2"]
+    assert [v["scheme_id"] for v in res["verifications"]] == ["consequence_chain", "consequence_chain"]
+    assert all("used_by_author" not in v for v in res["verifications"])
+    assert res["verifications"][0]["state"] == "Violated"
+    assert res["verifications"][0]["evidence"] == ""
+    assert res["verifications"][1]["state"] == "Not Mentioned"
+    assert res["verifications"][1]["evidence"] == ""
+
+    # 3. instantiated_scheme == 'none' discards any stray verifications and returns []
+    res_none = run_vbc_step2(
+        {"id": "x2", "argument": "none_case rebuttal", "context": "Ctx"},
         ["sample_generalization", "consequence_chain"],
         llm,
     )
-    assert all(v["used_by_author"] is True for v in res_omitted)
+    assert res_none["instantiated_scheme"] == "none"
+    assert res_none["verifications"] == []
+    assert res_none["author_conclusion"] == "The parent commenter's prediction makes no sense."
+
+    # 4. Out-of-candidate scheme falls back safely to 'none' with empty verifications
+    res_invalid = run_vbc_step2(
+        {"id": "x3", "argument": "invalid_scheme_case", "context": "Ctx"},
+        ["sample_generalization", "consequence_chain"],
+        llm,
+    )
+    assert res_invalid["instantiated_scheme"] == "none"
+    assert res_invalid["verifications"] == []
+
+    # 5. Verbose 'none (neither ...)' does not accidentally match substring scheme names
+    res_noisy_none = run_vbc_step2(
+        {"id": "x4", "argument": "noisy_none_case", "context": "Ctx"},
+        ["sample_generalization", "consequence_chain"],
+        llm,
+    )
+    assert res_noisy_none["author_premise"] == ""
+    assert res_noisy_none["instantiated_scheme"] == "none"
+    assert res_noisy_none["verifications"] == []
 
 
-def test_decide_from_verifications_v2_priority_and_edges():
-    """Verify used_by_author filtering, p1->p2 violation priority, untagged lookup, deduplication, and empty guards."""
-    # 1. p1 takes precedence when both p1 and p2 are Violated (also without scheme_id tags)
-    both_violated_untagged = [
-        {"question_id": "q_5_1", "state": "Violated", "evidence": "Speculative"},
+def test_decide_from_verifications_waltonian_single_scheme_rules():
+    """Verify deterministic Step 3 Waltonian decision rule over a single instantiated_scheme and its 2 CQs."""
+    # 1. 'none', empty, None, or invalid scheme -> ('Valid', None, None) even if verifications say Violated
+    violated_verifs = [
+        {"scheme_id": "sample_generalization", "question_id": "q_4_1", "state": "Violated", "evidence": "Bad"},
+        {"scheme_id": "sample_generalization", "question_id": "q_4_2", "state": "Violated", "evidence": "Bad"},
+    ]
+    assert decide_from_verifications("none", violated_verifs, allow_abstention=False) == ("Valid", None, None)
+    assert decide_from_verifications("none", [], allow_abstention=True) == ("Valid", None, None)
+    assert decide_from_verifications(None, violated_verifs, allow_abstention=False) == ("Valid", None, None)
+    assert decide_from_verifications("unknown_scheme", violated_verifs, allow_abstention=False) == ("Valid", None, None)
+
+    # 2. Primary CQ Violated -> fallacy with q_1 (takes precedence over q_2 even if verifications are out-of-order)
+    both_violated_reversed = [
+        {"question_id": "q_4_2", "state": "Violated", "evidence": "Cherry-picked"},
         {"question_id": "q_4_1", "state": "Violated", "evidence": "Too small sample"},
-        {"question_id": "q_4_2", "state": "Satisfied", "evidence": "Ok"},
-        {"question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
     ]
     assert decide_from_verifications(
-        ["sample_generalization", "consequence_chain"],
-        both_violated_untagged,
-        allow_abstention=False,
+        "sample_generalization", both_violated_reversed, allow_abstention=True
+    ) == ("Hasty Generalization", "sample_generalization", "q_4_1")
+    assert decide_from_verifications(
+        "sample_generalization", both_violated_reversed, allow_abstention=False
     ) == ("Hasty Generalization", "sample_generalization", "q_4_1")
 
-    # 2. If p1 is NOT used_by_author (even if marked Violated) and p2 IS used_by_author and Violated -> triggers p2
-    p1_unused_p2_violated = [
-        {"scheme_id": "sample_generalization", "used_by_author": False, "question_id": "q_4_1", "state": "Violated", "evidence": "Quoted from opponent"},
-        {"scheme_id": "sample_generalization", "used_by_author": False, "question_id": "q_4_2", "state": "Violated", "evidence": "Quoted"},
-        {"scheme_id": "consequence_chain", "used_by_author": True, "question_id": "q_5_1", "state": "Violated", "evidence": "Author's own speculative leap"},
-        {"scheme_id": "consequence_chain", "used_by_author": True, "question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
+    # 3. Secondary CQ Violated while primary is Satisfied or Not Mentioned -> fallacy with q_2
+    q2_violated = [
+        {"question_id": "q_5_1", "state": "Satisfied", "evidence": "Mechanism plausible"},
+        {"question_id": "q_5_2", "state": "Violated", "evidence": "Strong safeguards exist"},
     ]
     assert decide_from_verifications(
-        ["sample_generalization", "consequence_chain"],
-        p1_unused_p2_violated,
-        allow_abstention=False,
-    ) == ("Slippery Slope", "consequence_chain", "q_5_1")
+        "consequence_chain", q2_violated, allow_abstention=True
+    ) == ("Slippery Slope", "consequence_chain", "q_5_2")
+    assert decide_from_verifications(
+        "consequence_chain", q2_violated, allow_abstention=False
+    ) == ("Slippery Slope", "consequence_chain", "q_5_2")
 
-    # 3. If ALL candidate schemes have used_by_author == False -> ("Valid", None, None) even if states are Violated
-    none_used = [
-        {"scheme_id": "sample_generalization", "used_by_author": False, "question_id": "q_4_1", "state": "Violated", "evidence": ""},
-        {"scheme_id": "sample_generalization", "used_by_author": False, "question_id": "q_4_2", "state": "Not Mentioned", "evidence": ""},
+    # 4. Both CQs Satisfied -> ('Valid', scheme, None) regardless of allow_abstention
+    both_satisfied = [
+        {"question_id": "q_1_1", "state": "Satisfied", "evidence": "Verified expert"},
+        {"question_id": "q_1_2", "state": "Satisfied", "evidence": "No conflicts"},
     ]
     assert decide_from_verifications(
-        ["sample_generalization"],
-        none_used,
-        allow_abstention=False,
-    ) == ("Valid", None, None)
-
-    # 4. p1 Satisfied + p2 Violated (untagged verifications) -> triggers p2 fallacy and question_id
-    p1_ok_p2_bad = [
-        {"question_id": "q_4_1", "state": "Satisfied", "evidence": "Ok"},
-        {"question_id": "q_4_2", "state": "Satisfied", "evidence": "Ok"},
-        {"question_id": "q_5_1", "state": "Violated", "evidence": "Speculative"},
-        {"question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
-    ]
+        "authority_citation", both_satisfied, allow_abstention=True
+    ) == ("Valid", "authority_citation", None)
     assert decide_from_verifications(
-        ["sample_generalization", "consequence_chain"],
-        p1_ok_p2_bad,
-        allow_abstention=False,
-    ) == ("Slippery Slope", "consequence_chain", "q_5_1")
-
-    # 5. All Satisfied across p1 and p2 -> ("Valid", p1, None), even with duplicate candidate_schemes
-    all_ok = [
-        {"scheme_id": "sample_generalization", "question_id": "q_4_1", "state": "Satisfied", "evidence": "Ok"},
-        {"scheme_id": "sample_generalization", "question_id": "q_4_2", "state": "Satisfied", "evidence": "Ok"},
-    ]
-    assert decide_from_verifications(
-        ["sample_generalization", "sample_generalization"],
-        all_ok,
-        allow_abstention=True,
-    ) == ("Valid", "sample_generalization", None)
-
-    # 6. Context-present warrant rule: V_{p1}[0] == Satisfied -> ("Valid", p1, None) even with Not Mentioned in p2
-    p1_warrant_ok = [
-        {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Satisfied", "evidence": "Verified expert"},
-        {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Not Mentioned", "evidence": ""},
-        {"scheme_id": "causal_claim", "question_id": "q_6_1", "state": "Not Mentioned", "evidence": ""},
-        {"scheme_id": "causal_claim", "question_id": "q_6_2", "state": "Not Mentioned", "evidence": ""},
-    ]
-    assert decide_from_verifications(
-        ["authority_citation", "causal_claim"],
-        p1_warrant_ok,
-        allow_abstention=False,
+        "authority_citation", both_satisfied, allow_abstention=False
     ) == ("Valid", "authority_citation", None)
 
-    # 7. Out-of-order verifications with q_1_1 Not Mentioned still resolves primary warrant q_1_1
-    p1_warrant_missing_out_of_order = [
-        {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": ""},
-        {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Not Mentioned", "evidence": ""},
+    # 5. allow_abstention=False with primary warrant q_1 Satisfied and q_2 Not Mentioned -> ('Valid', scheme, None)
+    q1_ok_q2_unmentioned = [
+        {"question_id": "q_1_1", "state": "Satisfied", "evidence": "Verified expert"},
+        {"question_id": "q_1_2", "state": "Not Mentioned", "evidence": ""},
     ]
     assert decide_from_verifications(
-        ["authority_citation"],
-        p1_warrant_missing_out_of_order,
-        allow_abstention=False,
+        "authority_citation", q1_ok_q2_unmentioned, allow_abstention=False
+    ) == ("Valid", "authority_citation", None)
+
+    # 6. allow_abstention=False with primary warrant q_1 Not Mentioned (even out-of-order) -> burden-of-proof fallback on q_1
+    q1_missing_out_of_order = [
+        {"question_id": "q_1_2", "state": "Satisfied", "evidence": ""},
+        {"question_id": "q_1_1", "state": "Not Mentioned", "evidence": ""},
+    ]
+    assert decide_from_verifications(
+        "authority_citation", q1_missing_out_of_order, allow_abstention=False
     ) == ("Appeal to Authority", "authority_citation", "q_1_1")
 
-    # 8. Bare-claim abstention when not all questions are Satisfied
-    p1_ok_p2_unmentioned = [
-        {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Satisfied", "evidence": ""},
-        {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": ""},
-        {"scheme_id": "causal_claim", "question_id": "q_6_1", "state": "Not Mentioned", "evidence": ""},
-        {"scheme_id": "causal_claim", "question_id": "q_6_2", "state": "Not Mentioned", "evidence": ""},
-    ]
+    # 7. allow_abstention=False with empty verifications still triggers burden-of-proof fallback on q_1 without IndexError
     assert decide_from_verifications(
-        ["authority_citation", "causal_claim"],
-        p1_ok_p2_unmentioned,
-        allow_abstention=True,
+        "authority_citation", [], allow_abstention=False
+    ) == ("Appeal to Authority", "authority_citation", "q_1_1")
+
+    # 8. allow_abstention=True with any Not Mentioned (and no Violated) -> ('Not Enough Context', scheme, None)
+    assert decide_from_verifications(
+        "authority_citation", q1_ok_q2_unmentioned, allow_abstention=True
+    ) == ("Not Enough Context", "authority_citation", None)
+    assert decide_from_verifications(
+        "authority_citation", q1_missing_out_of_order, allow_abstention=True
+    ) == ("Not Enough Context", "authority_citation", None)
+    assert decide_from_verifications(
+        "authority_citation", [], allow_abstention=True
     ) == ("Not Enough Context", "authority_citation", None)
 
-    # 9. Empty candidate_schemes / empty verifications guard (no IndexError)
-    assert decide_from_verifications([], [], allow_abstention=False) == ("Valid", None, None)
-    assert decide_from_verifications(["none"], [], allow_abstention=False) == ("Valid", None, None)
-    assert decide_from_verifications(["authority_citation"], [], allow_abstention=False) == (
-        "Not Enough Context",
-        "authority_citation",
-        None,
-    )
 
-
-def test_classify_vbc_v2_collision_stance_and_ablated(tmp_path: Path):
-    """Verify VBC v2 resolves 2-scheme collisions in <=2 calls, verifies rebuttals via Step 2, and handles edge cases."""
+def test_classify_vbc_reconstruct_and_verify_and_ablated(tmp_path: Path):
+    """Verify Reconstruct-and-Verify VBC resolves secondary schemes, handles 'none' cleanly, and aligns VBC_Ablated."""
     call_log = []
 
     def mock_transport(messages, model, temperature):
@@ -734,69 +789,53 @@ def test_classify_vbc_v2_collision_stance_and_ablated(tmp_path: Path):
                 return (
                     '{"primary_scheme": "sample_generalization", '
                     '"secondary_scheme": "consequence_chain", '
-                    '"author_stance": "rebutting_or_quoting", '
-                    '"rationale": "Speaker critiques parent commenter\'s claim."}'
+                    '"rationale": "Mentions generalization and consequence chain."}'
                 )
             if "fallacious_rebuttal_case" in prompt:
                 return (
                     '{"primary_scheme": "consequence_chain", '
                     '"secondary_scheme": "popular_consensus", '
-                    '"author_stance": "rebutting_or_quoting", '
-                    '"rationale": "Rebuts parent but also invokes majority consensus."}'
+                    '"rationale": "Mentions consequence chain and consensus."}'
                 )
             if "unknown_schemes_case" in prompt:
                 return (
                     '{"primary_scheme": "bogus_scheme", '
                     '"secondary_scheme": "another_bogus", '
-                    '"author_stance": "asserting", '
                     '"rationale": "Garbled scheme names."}'
                 )
             return (
                 '{"primary_scheme": "sample_generalization", '
                 '"secondary_scheme": "consequence_chain", '
-                '"author_stance": "asserting", '
                 '"rationale": "Blends sample and slope."}'
             )
         if "VBC STEP 2" in prompt:
             if "pure_rebuttal_case" in prompt:
                 return json.dumps(
                     {
-                        "scheme_usage": {
-                            "sample_generalization": False,
-                            "consequence_chain": False,
-                        },
-                        "verifications": [
-                            {"scheme_id": "sample_generalization", "question_id": "q_4_1", "state": "Violated", "evidence": "Opponent used small sample"},
-                            {"scheme_id": "sample_generalization", "question_id": "q_4_2", "state": "Violated", "evidence": "Opponent cherry-picked"},
-                            {"scheme_id": "consequence_chain", "question_id": "q_5_1", "state": "Violated", "evidence": "Opponent slope"},
-                            {"scheme_id": "consequence_chain", "question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
-                        ],
+                        "author_premise": "One store closing does not entail economic collapse.",
+                        "author_conclusion": "The prior commenter's claim makes no sense.",
+                        "instantiated_scheme": "none",
+                        "verifications": [],
                     }
                 )
             if "fallacious_rebuttal_case" in prompt:
                 return json.dumps(
                     {
-                        "scheme_usage": {
-                            "consequence_chain": False,
-                            "popular_consensus": True,
-                        },
+                        "author_premise": "Most people agree with me.",
+                        "author_conclusion": "My position is right and your claim is wrong.",
+                        "instantiated_scheme": "popular_consensus",
                         "verifications": [
-                            {"scheme_id": "consequence_chain", "question_id": "q_5_1", "state": "Violated", "evidence": "Parent slope"},
-                            {"scheme_id": "consequence_chain", "question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
-                            {"scheme_id": "popular_consensus", "question_id": "q_2_1", "state": "Violated", "evidence": "Author claims most people agree without factual evidence"},
-                            {"scheme_id": "popular_consensus", "question_id": "q_2_2", "state": "Violated", "evidence": "Bandwagon assertion"},
+                            {"scheme_id": "popular_consensus", "question_id": "q_2_1", "state": "Violated", "evidence": "Author asserts majority agreement without evidence"},
+                            {"scheme_id": "popular_consensus", "question_id": "q_2_2", "state": "Violated", "evidence": "No independent support"},
                         ],
                     }
                 )
             return json.dumps(
                 {
-                    "scheme_usage": {
-                        "sample_generalization": True,
-                        "consequence_chain": True,
-                    },
+                    "author_premise": "Three stores closed.",
+                    "author_conclusion": "The whole city economy will soon collapse.",
+                    "instantiated_scheme": "consequence_chain",
                     "verifications": [
-                        {"scheme_id": "sample_generalization", "question_id": "q_4_1", "state": "Satisfied", "evidence": "Sample confirmed"},
-                        {"scheme_id": "sample_generalization", "question_id": "q_4_2", "state": "Satisfied", "evidence": "No cherry-picking"},
                         {"scheme_id": "consequence_chain", "question_id": "q_5_1", "state": "Violated", "evidence": "No causal link for chain"},
                         {"scheme_id": "consequence_chain", "question_id": "q_5_2", "state": "Satisfied", "evidence": "Ok"},
                     ],
@@ -806,7 +845,7 @@ def test_classify_vbc_v2_collision_stance_and_ablated(tmp_path: Path):
 
     llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
 
-    # 1. Secondary scheme collision resolved in 2 LLM calls
+    # 1. Secondary scheme selected by Step 2 resolves in 2 LLM calls with reconstructed inference fields
     collision_item = {
         "id": "col_1",
         "argument": "Three stores closed, so soon the whole city economy will collapse.",
@@ -816,13 +855,17 @@ def test_classify_vbc_v2_collision_stance_and_ablated(tmp_path: Path):
     assert len(call_log) == 2
     assert res_col["primary_scheme"] == "sample_generalization"
     assert res_col["secondary_scheme"] == "consequence_chain"
-    assert res_col["author_stance"] == "asserting"
     assert res_col["detected_scheme"] == "consequence_chain"
+    assert res_col["author_premise"] == "Three stores closed."
+    assert res_col["author_conclusion"] == "The whole city economy will soon collapse."
+    assert "author_stance" not in res_col
+    assert len(res_col["verifications"]) == 2
     assert res_col["violated_question_id"] == "q_5_1"
+    assert res_col["warrant_fallback_triggered"] is False
     assert res_col["predicted_fine_label"] == "Slippery Slope"
     assert res_col["predicted_label"] == "Slippery Slope"
 
-    # 2. Pure rebuttal goes through Step 2 (2 calls) and returns Valid with detected_scheme='none' when neither scheme is used by author
+    # 2. Pure rebuttal returns instantiated_scheme='none' -> Valid, detected_scheme='none', empty verifications
     call_log.clear()
     rebut_item = {
         "id": "reb_1",
@@ -831,13 +874,16 @@ def test_classify_vbc_v2_collision_stance_and_ablated(tmp_path: Path):
     }
     res_reb = classify_vbc(rebut_item, llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
     assert len(call_log) == 2
-    assert res_reb["author_stance"] == "rebutting_or_quoting"
     assert res_reb["predicted_fine_label"] == "Valid"
     assert res_reb["predicted_label"] == "Valid"
     assert res_reb["violated_question_id"] is None
     assert res_reb["detected_scheme"] == "none"
+    assert res_reb["verifications"] == []
+    assert res_reb["warrant_fallback_triggered"] is False
+    assert res_reb["author_premise"] == "One store closing does not entail economic collapse."
+    assert "Scheme 'none'" not in res_reb["explanation"]
 
-    # 3. Fallacious rebuttal is NOT blindly marked Valid; Step 2 skips parent's scheme and catches author's own Appeal to Majority
+    # 3. Fallacious rebuttal catches author's own instantiated secondary scheme
     call_log.clear()
     fallacious_rebut_item = {
         "id": "reb_2",
@@ -846,13 +892,13 @@ def test_classify_vbc_v2_collision_stance_and_ablated(tmp_path: Path):
     }
     res_freb = classify_vbc(fallacious_rebut_item, llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
     assert len(call_log) == 2
-    assert res_freb["author_stance"] == "rebutting_or_quoting"
     assert res_freb["predicted_fine_label"] == "Appeal to Majority"
     assert res_freb["predicted_label"] == "Appeal to Majority"
     assert res_freb["detected_scheme"] == "popular_consensus"
     assert res_freb["violated_question_id"] == "q_2_1"
+    assert res_freb["author_premise"] == "Most people agree with me."
 
-    # 4. Unrecognized Step 1 schemes do not crash, skip Step 2, and do not emit "Scheme 'none' verified"
+    # 4. Unrecognized Step 1 schemes do not crash, skip Step 2, and preserve empty reconstruction fields
     call_log.clear()
     bogus_item = {
         "id": "bog_1",
@@ -865,19 +911,22 @@ def test_classify_vbc_v2_collision_stance_and_ablated(tmp_path: Path):
     assert res_bog["predicted_fine_label"] == "Valid"
     assert res_bog["predicted_label"] == "Valid"
     assert res_bog["verifications"] == []
+    assert res_bog["author_premise"] == ""
+    assert res_bog["author_conclusion"] == ""
+    assert "author_stance" not in res_bog
     assert "Scheme 'none'" not in res_bog["explanation"]
 
-    # 5. VBC_Ablated passes both schemes and author_stance into Step 3 ablated prompt
+    # 5. VBC_Ablated passes both schemes into Step 3 ablated prompt and omits Author Stance
     call_log.clear()
     abl_llm = LLMClient(cache_path=str(tmp_path / "cache_ablated.db"), transport=mock_transport)
     res_abl = classify_vbc_ablated(collision_item, abl_llm, candidate_classes=COCOLOFA_FALLACY_CLASSES)
     assert len(call_log) == 2
     assert "sample_generalization" in call_log[1]
     assert "consequence_chain" in call_log[1]
-    assert "asserting" in call_log[1]
+    assert "author stance" not in call_log[1].lower()
     assert res_abl["primary_scheme"] == "sample_generalization"
     assert res_abl["secondary_scheme"] == "consequence_chain"
-    assert res_abl["author_stance"] == "asserting"
+    assert "author_stance" not in res_abl
     assert res_abl["predicted_label"] == "Slippery Slope"
 
 
@@ -890,7 +939,6 @@ def test_vbc_step1_is_context_blind_and_invariant_across_triplet(tmp_path: Path)
         return (
             '{"primary_scheme": "authority_citation", '
             '"secondary_scheme": "popular_consensus", '
-            '"author_stance": "asserting", '
             '"rationale": "Cites Dr. Meyer."}'
         )
 
@@ -930,23 +978,38 @@ def test_vbc_step2_abstention_prompt_override_and_warrant_fallback(tmp_path: Pat
             return (
                 '{"primary_scheme": "naturalness_appeal", '
                 '"secondary_scheme": "tradition_appeal", '
-                '"author_stance": "asserting", '
                 '"rationale": "Appeals to nature."}'
             )
         step2_prompts.append(prompt)
         if "explicit_violation" in prompt:
             return json.dumps(
                 {
-                    "scheme_usage": {"naturalness_appeal": True, "tradition_appeal": False},
+                    "author_premise": "The oil is natural.",
+                    "author_conclusion": "The oil is better.",
+                    "instantiated_scheme": "naturalness_appeal",
                     "verifications": [
                         {"scheme_id": "naturalness_appeal", "question_id": "q_9_1", "state": "Violated", "evidence": "Contradicted"},
                         {"scheme_id": "naturalness_appeal", "question_id": "q_9_2", "state": "Satisfied", "evidence": "Ok"},
                     ],
                 }
             )
+        if "primary_satisfied" in prompt:
+            return json.dumps(
+                {
+                    "author_premise": "The option has documented functional benefits.",
+                    "author_conclusion": "It is preferable.",
+                    "instantiated_scheme": "naturalness_appeal",
+                    "verifications": [
+                        {"scheme_id": "naturalness_appeal", "question_id": "q_9_1", "state": "Satisfied", "evidence": "Documented benefit"},
+                        {"scheme_id": "naturalness_appeal", "question_id": "q_9_2", "state": "Not Mentioned", "evidence": "Unstated"},
+                    ],
+                }
+            )
         return json.dumps(
             {
-                "scheme_usage": {"naturalness_appeal": True, "tradition_appeal": False},
+                "author_premise": "Remedies are natural.",
+                "author_conclusion": "They are gentler.",
+                "instantiated_scheme": "naturalness_appeal",
                 "verifications": [
                     {"scheme_id": "naturalness_appeal", "question_id": "q_9_1", "state": "Not Mentioned", "evidence": "Missing warrant"},
                     {"scheme_id": "naturalness_appeal", "question_id": "q_9_2", "state": "Not Mentioned", "evidence": "Missing risk data"},
@@ -962,23 +1025,30 @@ def test_vbc_step2_abstention_prompt_override_and_warrant_fallback(tmp_path: Pat
     assert res_bare["predicted_fine_label"] == "Not Enough Context"
     assert res_bare["warrant_fallback_triggered"] is False
     assert "do not mark violated merely because external supporting context is absent" in step2_prompts[0].lower()
-    assert "without concrete substantiating warrant" not in step2_prompts[0].lower()
+    assert "without concrete substantiation" not in step2_prompts[0].lower()
 
-    # 2. Explicit allow_abstention=False on a contextless self-contained text (e.g. MAFALDA)
+    # 2. Explicit allow_abstention=False on a contextless self-contained text
     #    switches Step 2 to burden-of-proof mode and marks warrant_fallback_triggered=True when q_9_1 is Not Mentioned
-    mafalda_item = {"id": "m1", "argument": "Natural remedies are gentler.", "context": ""}
-    res_mafalda = classify_vbc(mafalda_item, llm, allow_abstention=False)
+    self_contained = {"id": "m1", "argument": "Natural remedies are gentler.", "context": ""}
+    res_sc = classify_vbc(self_contained, llm, allow_abstention=False)
     assert len(step2_prompts) == 2
-    assert "without concrete substantiating warrant" in step2_prompts[1].lower()
-    assert res_mafalda["predicted_fine_label"] == "Appeal to Nature"
-    assert res_mafalda["violated_question_id"] == "q_9_1"
-    assert res_mafalda["warrant_fallback_triggered"] is True
+    assert "without concrete substantiation" in step2_prompts[1].lower()
+    assert res_sc["predicted_fine_label"] == "Appeal to Nature"
+    assert res_sc["violated_question_id"] == "q_9_1"
+    assert res_sc["warrant_fallback_triggered"] is True
 
     # 3. Explicit Violated with context does NOT set warrant_fallback_triggered
     ctx_viol = {"id": "c1", "argument": "explicit_violation natural oil is better.", "context": "Lab test shows dermatitis."}
     res_viol = classify_vbc(ctx_viol, llm)
     assert res_viol["predicted_fine_label"] == "Appeal to Nature"
     assert res_viol["warrant_fallback_triggered"] is False
+
+    # 4. Primary warrant Satisfied + secondary Not Mentioned with allow_abstention=False -> Valid, no fallback
+    ctx_primary_ok = {"id": "c2", "argument": "primary_satisfied argument.", "context": "Clinical evidence supports benefit."}
+    res_ok = classify_vbc(ctx_primary_ok, llm)
+    assert res_ok["predicted_fine_label"] == "Valid"
+    assert res_ok["violated_question_id"] is None
+    assert res_ok["warrant_fallback_triggered"] is False
 
 
 def test_llm_client_usage_telemetry_and_legacy_db_migration(tmp_path: Path):
@@ -1073,11 +1143,13 @@ def test_run_models_on_dataset_logs_inference_stats_and_fallback(tmp_path: Path)
     def mock_transport(messages, model, temperature):
         prompt = messages[-1]["content"]
         if "VBC STEP 1" in prompt:
-            return '{"primary_scheme": "authority_citation", "secondary_scheme": "popular_consensus", "author_stance": "asserting", "rationale": "Cites expert"}'
+            return '{"primary_scheme": "authority_citation", "secondary_scheme": "popular_consensus", "rationale": "Cites expert"}'
         if "VBC STEP 2" in prompt:
             return json.dumps(
                 {
-                    "scheme_usage": {"authority_citation": True, "popular_consensus": False},
+                    "author_premise": "Dr. X says this works.",
+                    "author_conclusion": "This works.",
+                    "instantiated_scheme": "authority_citation",
                     "verifications": [
                         {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Not Mentioned", "evidence": "No creds"},
                         {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": "Ok"},
@@ -1291,14 +1363,16 @@ def test_run_experiments_scheme_foils_disables_abstention_and_computes_per_schem
         prompt = messages[-1]["content"]
         if "VBC STEP 1" in prompt:
             if "longstanding" in prompt.lower():
-                return '{"primary_scheme": "tradition_appeal", "secondary_scheme": "authority_citation", "author_stance": "asserting", "rationale": "Tradition"}'
-            return '{"primary_scheme": "authority_citation", "secondary_scheme": "popular_consensus", "author_stance": "asserting", "rationale": "Authority"}'
+                return '{"primary_scheme": "tradition_appeal", "secondary_scheme": "authority_citation", "rationale": "Tradition"}'
+            return '{"primary_scheme": "authority_citation", "secondary_scheme": "popular_consensus", "rationale": "Authority"}'
         if "VBC STEP 2" in prompt:
             seen_step2_prompts.append(prompt)
             if "longstanding" in prompt.lower():
                 return json.dumps(
                     {
-                        "scheme_usage": {"tradition_appeal": True, "authority_citation": False},
+                        "author_premise": "It is a longstanding tradition.",
+                        "author_conclusion": "We should keep it.",
+                        "instantiated_scheme": "tradition_appeal",
                         "verifications": [
                             {"scheme_id": "tradition_appeal", "question_id": "q_10_1", "state": "Not Mentioned", "evidence": "Unstated"},
                             {"scheme_id": "tradition_appeal", "question_id": "q_10_2", "state": "Satisfied", "evidence": "Ok"},
@@ -1307,7 +1381,9 @@ def test_run_experiments_scheme_foils_disables_abstention_and_computes_per_schem
                 )
             return json.dumps(
                 {
-                    "scheme_usage": {"authority_citation": True, "popular_consensus": False},
+                    "author_premise": "Legal scholars in international law analyzed this clause.",
+                    "author_conclusion": "The interpretation is supported.",
+                    "instantiated_scheme": "authority_citation",
                     "verifications": [
                         {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Satisfied", "evidence": "Domain scholar"},
                         {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": "Backed"},
@@ -1349,7 +1425,7 @@ def test_run_experiments_scheme_foils_disables_abstention_and_computes_per_schem
     )
     # VBC must NOT abstain with Not Enough Context when allow_abstention=False
     assert all(p["predicted_fine_label"] != "Not Enough Context" for p in preds_by_model["VBC"])
-    assert all("without concrete substantiating warrant" in p.lower() for p in seen_step2_prompts)
+    assert all("without concrete substantiation" in p.lower() for p in seen_step2_prompts)
     assert metrics_by_model["VBC"]["fpr_all_valid"] == pytest.approx(0.5)
     assert metrics_by_model["VBC"]["per_scheme_fpr"] == {
         "Appeal to Authority": 0.0,
@@ -1437,11 +1513,13 @@ def test_run_models_on_dataset_concurrent_preserves_order_and_eval_suite(tmp_pat
         elif "item_1" in prompt:
             time.sleep(0.01)
         if "VBC STEP 1" in prompt:
-            return '{"primary_scheme": "authority_citation", "secondary_scheme": "popular_consensus", "author_stance": "asserting", "rationale": "Ok"}'
+            return '{"primary_scheme": "authority_citation", "secondary_scheme": "popular_consensus", "rationale": "Ok"}'
         if "VBC STEP 2" in prompt:
             return json.dumps(
                 {
-                    "scheme_usage": {"authority_citation": True, "popular_consensus": False},
+                    "author_premise": "A verified specialist supports the claim.",
+                    "author_conclusion": "The claim holds.",
+                    "instantiated_scheme": "authority_citation",
                     "verifications": [
                         {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Satisfied", "evidence": "Ok"},
                         {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": "Ok"},
@@ -1640,14 +1718,77 @@ def test_llm_client_disable_thinking_payload_cache_and_null_content(tmp_path: Pa
         server.server_close()
 
 
+def test_vbc_prompts_are_theory_driven_and_class_agnostic(tmp_path: Path):
+    """Verify Step 1 & Step 2 prompts contain no benchmark/class tailoring or legacy stance/usage fields."""
+    import src.classifiers as classifiers_mod
+    from src.taxonomy import SCHEME_DESCRIPTIONS
 
+    assert not hasattr(classifiers_mod, "_extract_scheme_usage")
 
+    captured: list[tuple[str, str]] = []
 
+    def mock_transport(messages, model, temperature):
+        captured.append((messages[0]["content"], messages[-1]["content"]))
+        if "VBC STEP 1" in messages[-1]["content"]:
+            return '{"primary_scheme": "causal_claim", "secondary_scheme": "analogical_comparison", "rationale": "Test"}'
+        return json.dumps(
+            {
+                "author_premise": "P",
+                "author_conclusion": "C",
+                "instantiated_scheme": "causal_claim",
+                "verifications": [
+                    {"scheme_id": "causal_claim", "question_id": "q_6_1", "state": "Satisfied", "evidence": "E1"},
+                    {"scheme_id": "causal_claim", "question_id": "q_6_2", "state": "Satisfied", "evidence": "E2"},
+                ],
+            }
+        )
 
+    llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
+    item_bare = {"id": "p1", "argument": "Event X preceded event Y, therefore X brought about Y.", "context": ""}
+    item_ctx = {"id": "p2", "argument": "Event X preceded event Y, therefore X brought about Y.", "context": "A controlled study confirmed the link."}
 
+    run_vbc_step1(item_bare, llm, candidate_classes=("False Cause", "Faulty Analogy"))
+    run_vbc_step2(item_bare, ["causal_claim", "analogical_comparison"], llm, allow_abstention=True)
+    run_vbc_step2(item_ctx, ["causal_claim", "analogical_comparison"], llm, allow_abstention=False)
 
+    assert len(captured) == 3
 
+    def strip_taxonomy_text(text: str) -> str:
+        out = text
+        for s_id, desc in SCHEME_DESCRIPTIONS.items():
+            out = out.replace(desc, "")
+            for _, q_text in SCHEME_QUESTIONS[s_id]:
+                out = out.replace(q_text, "")
+        return out.lower()
 
+    forbidden_tokens = (
+        "cocolofa",
+        "mafalda",
+        "scheme_foils",
+        "triplets",
+        "author_stance",
+        "rebutting_or_quoting",
+        "scheme_usage",
+        "used_by_author",
+        "idiomatic",
+        "natural",
+        "credentials",
+        "resource limits",
+        "sample details",
+        "bandwagon",
+        "ad hominem",
+    )
 
+    for sys_p, usr_p in captured:
+        scaffold = strip_taxonomy_text(sys_p + "\n" + usr_p)
+        for tok in forbidden_tokens:
+            assert tok not in scaffold, f"Unexpected token {tok!r} in prompt scaffolding"
 
-
+    # Verify Step 2 has all 3 ordered operations and required JSON keys in both modes
+    for _, step2_user in captured[1:]:
+        assert "author_premise" in step2_user
+        assert "author_conclusion" in step2_user
+        assert "instantiated_scheme" in step2_user
+        assert '"verifications"' in step2_user
+        assert step2_user.index("author_premise") < step2_user.index("instantiated_scheme")
+        assert step2_user.index("instantiated_scheme") < step2_user.index('"verifications"')
