@@ -1846,3 +1846,211 @@ def test_build_cocolofa_train_from_local_source(tmp_path: Path):
     gitignore = (PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8")
     assert "data/cocolofa_train.json" in gitignore
 
+
+def test_build_step1_record_from_probs_ranks_top2_distinct_schemes():
+    """Verify probability dict converts into ranked distinct Top-2 schemes plus encoder argmax."""
+    from src.step1_router import build_step1_record_from_probs
+
+    probs = {
+        "Appeal to Authority": 0.12,
+        "Appeal to Majority": 0.04,
+        "Appeal to Nature": 0.01,
+        "Appeal to Tradition": 0.01,
+        "Appeal to Worse Problems": 0.02,
+        "False Dilemma": 0.01,
+        "Hasty Generalization": 0.18,
+        "Slippery Slope": 0.01,
+        "Valid": 0.60,
+    }
+    rec = build_step1_record_from_probs(probs, candidate_classes=COCOLOFA_FALLACY_CLASSES)
+    assert rec["primary_scheme"] == "sample_generalization"
+    assert rec["secondary_scheme"] == "authority_citation"
+    assert rec["candidate_schemes"] == ["sample_generalization", "authority_citation"]
+    assert rec["encoder_predicted_label"] == "Valid"
+    assert rec["encoder_valid_prob"] == pytest.approx(0.60)
+    assert rec["encoder_scheme_probs"]["sample_generalization"] == pytest.approx(0.18)
+    assert rec["encoder_scheme_probs"]["authority_citation"] == pytest.approx(0.12)
+    assert "author_stance" not in rec
+
+    with pytest.raises(ValueError, match="Missing"):
+        build_step1_record_from_probs({"Valid": 1.0}, candidate_classes=COCOLOFA_FALLACY_CLASSES)
+
+
+def test_precomputed_step1_router_and_valid_skip_threshold(tmp_path: Path):
+    """Verify PrecomputedStep1Router routes Top-2, filters candidate classes, skips high-P(Valid), and emits Pure_DeBERTa."""
+    from src.step1_router import PrecomputedStep1Router, build_step1_record_from_probs
+
+    rec_fall = build_step1_record_from_probs(
+        {
+            "Appeal to Authority": 0.72,
+            "Appeal to Majority": 0.15,
+            "Appeal to Nature": 0.02,
+            "Appeal to Tradition": 0.01,
+            "Appeal to Worse Problems": 0.02,
+            "False Dilemma": 0.01,
+            "Hasty Generalization": 0.02,
+            "Slippery Slope": 0.01,
+            "Valid": 0.04,
+        }
+    )
+    rec_valid = build_step1_record_from_probs(
+        {
+            "Appeal to Authority": 0.02,
+            "Appeal to Majority": 0.015,
+            "Appeal to Nature": 0.01,
+            "Appeal to Tradition": 0.005,
+            "Appeal to Worse Problems": 0.005,
+            "False Dilemma": 0.005,
+            "Hasty Generalization": 0.005,
+            "Slippery Slope": 0.005,
+            "Valid": 0.93,
+        }
+    )
+    preds_file = tmp_path / "deberta_step1_predictions.json"
+    preds_file.write_text(
+        json.dumps(
+            {
+                "metadata": {"encoder_model": "microsoft/deberta-v3-base", "input_mode": "argument_only"},
+                "predictions": {"item_fall": rec_fall, "item_valid": rec_valid},
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    router_always = PrecomputedStep1Router(preds_file, valid_skip_threshold=None)
+    assert router_always.metadata["encoder_model"] == "microsoft/deberta-v3-base"
+
+    r_fall = router_always.route({"id": "item_fall"}, candidate_classes=COCOLOFA_FALLACY_CLASSES)
+    assert r_fall["candidate_schemes"] == ["authority_citation", "popular_consensus"]
+
+    # Always-verify still routes Top-2 schemes even when P(Valid)=0.93
+    r_valid_always = router_always.route({"id": "item_valid"}, candidate_classes=COCOLOFA_FALLACY_CLASSES)
+    assert r_valid_always["candidate_schemes"] == ["authority_citation", "popular_consensus"]
+
+    # Filtering to a restricted candidate_classes subset re-ranks within allowed schemes
+    r_subset = router_always.route(
+        {"id": "item_fall"},
+        candidate_classes=("Appeal to Majority", "Hasty Generalization"),
+    )
+    assert r_subset["primary_scheme"] == "popular_consensus"
+    assert r_subset["secondary_scheme"] == "sample_generalization"
+    assert r_subset["candidate_schemes"] == ["popular_consensus", "sample_generalization"]
+
+    # Confidence-gated router skips Step 2 when P(Valid) >= threshold
+    router_gated = PrecomputedStep1Router(preds_file, valid_skip_threshold=0.90)
+    r_valid_skip = router_gated.route({"id": "item_valid"}, candidate_classes=COCOLOFA_FALLACY_CLASSES)
+    assert r_valid_skip["primary_scheme"] == "none"
+    assert r_valid_skip["secondary_scheme"] == "none"
+    assert r_valid_skip["candidate_schemes"] == []
+    assert router_gated.route({"id": "item_fall"}, candidate_classes=COCOLOFA_FALLACY_CLASSES)["candidate_schemes"] == [
+        "authority_citation",
+        "popular_consensus",
+    ]
+
+    # Pure DeBERTa prediction format
+    pure_fall = router_always.predict_pure_encoder({"id": "item_fall"})
+    assert pure_fall["model_name"] == "Pure_DeBERTa"
+    assert pure_fall["predicted_fine_label"] == "Appeal to Authority"
+    assert pure_fall["predicted_label"] == "Appeal to Authority"
+    assert pure_fall["detected_scheme"] == "authority_citation"
+    assert pure_fall["verifications"] == []
+
+    pure_valid = router_always.predict_pure_encoder({"id": "item_valid"})
+    assert pure_valid["predicted_label"] == "Valid"
+    assert pure_valid["detected_scheme"] == "none"
+
+    with pytest.raises(KeyError, match="missing_id"):
+        router_always.route({"id": "missing_id"})
+
+
+def test_classify_hybrid_vbc_makes_single_llm_call_and_preserves_step2_step3(tmp_path: Path):
+    """Verify Hybrid VBC skips Step 1 LLM call (1 call/item, or 0 when gated) and preserves Step 2+3."""
+    from src.classifiers import classify_hybrid_vbc
+    from src.step1_router import PrecomputedStep1Router, build_step1_record_from_probs
+
+    rec_a = build_step1_record_from_probs(
+        {
+            "Appeal to Authority": 0.65,
+            "Appeal to Majority": 0.20,
+            "Appeal to Nature": 0.01,
+            "Appeal to Tradition": 0.01,
+            "Appeal to Worse Problems": 0.01,
+            "False Dilemma": 0.01,
+            "Hasty Generalization": 0.01,
+            "Slippery Slope": 0.01,
+            "Valid": 0.09,
+        }
+    )
+    rec_skip = build_step1_record_from_probs(
+        {
+            "Appeal to Authority": 0.01,
+            "Appeal to Majority": 0.01,
+            "Appeal to Nature": 0.01,
+            "Appeal to Tradition": 0.01,
+            "Appeal to Worse Problems": 0.01,
+            "False Dilemma": 0.005,
+            "Hasty Generalization": 0.005,
+            "Slippery Slope": 0.01,
+            "Valid": 0.93,
+        }
+    )
+    preds_file = tmp_path / "router.json"
+    preds_file.write_text(
+        json.dumps({"metadata": {}, "predictions": {"a1": rec_a, "v1": rec_skip}}),
+        encoding="utf-8",
+    )
+
+    seen_prompts: list[str] = []
+
+    def mock_transport(messages, model, temperature):
+        prompt = messages[-1]["content"]
+        seen_prompts.append(prompt)
+        assert "VBC STEP 1" not in prompt
+        assert "VBC STEP 2" in prompt
+        return json.dumps(
+            {
+                "author_premise": "Dr. X made this claim.",
+                "author_conclusion": "The claim is true.",
+                "instantiated_scheme": "authority_citation",
+                "verifications": [
+                    {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Violated", "evidence": "No domain expertise"},
+                    {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": "No conflict"},
+                ],
+            }
+        )
+
+    llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
+    router = PrecomputedStep1Router(preds_file, valid_skip_threshold=0.90)
+
+    res_a = classify_hybrid_vbc(
+        {"id": "a1", "argument": "Dr. X says so.", "context": "Dr. X is not in this field."},
+        llm,
+        router,
+        candidate_classes=COCOLOFA_FALLACY_CLASSES,
+    )
+    assert len(seen_prompts) == 1
+    assert res_a["model_name"] == "Hybrid_VBC"
+    assert res_a["primary_scheme"] == "authority_citation"
+    assert res_a["secondary_scheme"] == "popular_consensus"
+    assert res_a["detected_scheme"] == "authority_citation"
+    assert res_a["predicted_label"] == "Appeal to Authority"
+    assert res_a["violated_question_id"] == "q_1_1"
+    assert res_a["author_premise"] == "Dr. X made this claim."
+    assert res_a["warrant_fallback_triggered"] is False
+
+    # High P(Valid) >= 0.90 skips Step 2 -> 0 extra LLM calls -> Valid
+    res_skip = classify_hybrid_vbc(
+        {"id": "v1", "argument": "I hope schools improve.", "context": "Education article."},
+        llm,
+        router,
+        candidate_classes=COCOLOFA_FALLACY_CLASSES,
+    )
+    assert len(seen_prompts) == 1
+    assert res_skip["model_name"] == "Hybrid_VBC"
+    assert res_skip["predicted_fine_label"] == "Valid"
+    assert res_skip["predicted_label"] == "Valid"
+    assert res_skip["detected_scheme"] == "none"
+    assert res_skip["verifications"] == []
+
+

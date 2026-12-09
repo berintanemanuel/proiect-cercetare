@@ -1,7 +1,9 @@
 """Baseline and Verify-Before-Classify (VBC) fallacy classifiers."""
 
 from src.llm_client import LLMClient
+from src.step1_router import PrecomputedStep1Router
 from src.taxonomy import (
+    COCOLOFA_FALLACY_CLASSES,
     FALLACY_CLASSES,
     SCHEME_DESCRIPTIONS,
     SCHEME_QUESTIONS,
@@ -338,9 +340,15 @@ def classify_vbc(
     llm: LLMClient,
     candidate_classes: tuple[str, ...] = FALLACY_CLASSES,
     allow_abstention: bool | None = None,
+    step1_override: dict | None = None,
+    model_name: str = "VBC",
 ) -> dict:
     """Proposed 3-Step Verify-Before-Classify (VBC) pipeline."""
-    step1 = run_vbc_step1(item, llm, candidate_classes=candidate_classes)
+    step1 = (
+        step1_override
+        if step1_override is not None
+        else run_vbc_step1(item, llm, candidate_classes=candidate_classes)
+    )
     p1 = step1["primary_scheme"]
     p2 = step1["secondary_scheme"]
     candidate_schemes = step1["candidate_schemes"]
@@ -405,7 +413,7 @@ def classify_vbc(
 
     return {
         "instance_id": item["id"],
-        "model_name": "VBC",
+        "model_name": model_name,
         "predicted_fine_label": fine_label,
         "predicted_label": to_coarse_label(fine_label),
         "detected_scheme": detected_scheme,
@@ -418,6 +426,26 @@ def classify_vbc(
         "warrant_fallback_triggered": warrant_fallback_triggered,
         "explanation": explanation,
     }
+
+
+def classify_hybrid_vbc(
+    item: dict,
+    llm: LLMClient,
+    router: PrecomputedStep1Router,
+    candidate_classes: tuple[str, ...] = COCOLOFA_FALLACY_CLASSES,
+    allow_abstention: bool | None = None,
+    model_name: str = "Hybrid_VBC",
+) -> dict:
+    """Hybrid VBC: precomputed encoder Step 1 routing paired with LLM Step 2 verification and Step 3."""
+    step1 = router.route(item, candidate_classes=candidate_classes)
+    return classify_vbc(
+        item,
+        llm,
+        candidate_classes=candidate_classes,
+        allow_abstention=allow_abstention,
+        step1_override=step1,
+        model_name=model_name,
+    )
 
 
 def classify_vbc_ablated(
