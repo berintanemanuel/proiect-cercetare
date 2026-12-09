@@ -16,13 +16,41 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from src.classifiers import (
     classify_cot,
+    classify_hybrid_vbc,
     classify_vbc,
     classify_vbc_ablated,
     classify_zero_shot,
 )
 from src.evaluate import evaluate_predictions
 from src.llm_client import LLMClient
+from src.step1_router import PrecomputedStep1Router
 from src.taxonomy import COCOLOFA_FALLACY_CLASSES, FALLACY_CLASSES
+
+ALL_MODEL_NAMES: tuple[str, ...] = (
+    "ZeroShot",
+    "CoT",
+    "VBC_Ablated",
+    "VBC",
+    "Pure_DeBERTa",
+    "Hybrid_VBC",
+)
+
+
+def load_dataset_items(
+    spec: dict,
+    data_dir: Path,
+    limit: int | None = None,
+) -> list[dict]:
+    """Load dataset items from disk and apply optional fallacy-class filtering and limit."""
+    ds_path = data_dir / spec["filename"]
+    items: list[dict] = json.loads(ds_path.read_text(encoding="utf-8"))
+    filter_classes = spec.get("filter_fallacy_classes")
+    if filter_classes is not None:
+        allowed = set(filter_classes)
+        items = [it for it in items if it.get("fallacy_type") in allowed]
+    if limit:
+        items = items[:limit]
+    return items
 
 
 def run_models_on_dataset(
@@ -32,18 +60,45 @@ def run_models_on_dataset(
     dataset_name: str,
     allow_abstention: bool | None = None,
     workers: int = 1,
+    step1_router: PrecomputedStep1Router | None = None,
+    selected_models: tuple[str, ...] | list[str] | None = None,
 ) -> tuple[dict[str, dict], dict[str, list[dict]]]:
-    """Run ZeroShot, CoT, VBC_Ablated, and VBC on a list of items (optionally concurrently)."""
+    """Run selected fallacy classifiers on a list of items (optionally concurrently)."""
     def _vbc_fn(it: dict) -> dict:
         eff_abstention = it.get("allow_abstention") if allow_abstention is None else allow_abstention
         return classify_vbc(it, llm, candidate_classes, allow_abstention=eff_abstention)
 
-    models = {
+    models: dict[str, object] = {
         "ZeroShot": lambda it: classify_zero_shot(it, llm, candidate_classes),
         "CoT": lambda it: classify_cot(it, llm, candidate_classes),
         "VBC_Ablated": lambda it: classify_vbc_ablated(it, llm, candidate_classes),
         "VBC": _vbc_fn,
     }
+    if step1_router is not None:
+        def _hybrid_vbc_fn(it: dict) -> dict:
+            eff_abstention = it.get("allow_abstention") if allow_abstention is None else allow_abstention
+            return classify_hybrid_vbc(
+                it,
+                llm,
+                step1_router,
+                candidate_classes=candidate_classes,
+                allow_abstention=eff_abstention,
+            )
+
+        models["Pure_DeBERTa"] = lambda it: step1_router.predict_pure_encoder(it)
+        models["Hybrid_VBC"] = _hybrid_vbc_fn
+
+    if selected_models is not None:
+        requested = [m.strip() for m in selected_models if m.strip()]
+        unknown = [m for m in requested if m not in ALL_MODEL_NAMES]
+        if unknown:
+            raise ValueError(f"Unknown model(s) requested: {unknown}. Choose from {ALL_MODEL_NAMES}.")
+        missing_router = [m for m in requested if m in ("Pure_DeBERTa", "Hybrid_VBC") and step1_router is None]
+        if missing_router:
+            raise ValueError(
+                f"Model(s) {missing_router} require --step1-predictions (step1_router must be provided)."
+            )
+        models = {m: models[m] for m in requested}
 
     metrics_by_model: dict[str, dict] = {}
     preds_by_model: dict[str, list[dict]] = {}
@@ -189,6 +244,15 @@ DATASET_SPECS: dict[str, dict] = {
         "is_negatives_only": False,
         "allow_abstention": None,
     },
+    "triplets_cocolofa8": {
+        "filename": "context_triplets.json",
+        "classes": COCOLOFA_FALLACY_CLASSES,
+        "display_name": "Context Triplets (CoCoLoFa 8-Class)",
+        "is_triplets": True,
+        "is_negatives_only": False,
+        "allow_abstention": None,
+        "filter_fallacy_classes": COCOLOFA_FALLACY_CLASSES,
+    },
     "cocolofa": {
         "filename": "cocolofa_sample.json",
         "classes": COCOLOFA_FALLACY_CLASSES,
@@ -248,7 +312,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
             "all",
             "eval_suite",
             "dev_suite",
+            "hybrid_dev_suite",
             "triplets",
+            "triplets_cocolofa8",
             "cocolofa",
             "cocolofa_full",
             "cocolofa_dev",
@@ -258,6 +324,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default="all",
         help=(
             "Dataset selection ('dev_suite' runs triplets + cocolofa_dev_sample + scheme_foils; "
+            "'hybrid_dev_suite' runs triplets_cocolofa8 + cocolofa_dev_sample + scheme_foils; "
             "'eval_suite' runs triplets + cocolofa_full + scheme_foils; 'all' runs triplets + cocolofa sample)"
         ),
     )
@@ -289,11 +356,44 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Send chat_template_kwargs={'enable_thinking': False} (for Qwen3 / Qwen3.5 non-thinking inference)",
     )
+    parser.add_argument(
+        "--step1-predictions",
+        type=str,
+        default=None,
+        help="Optional path to precomputed encoder Step 1 routing JSON (enables Pure_DeBERTa and Hybrid_VBC)",
+    )
+    parser.add_argument(
+        "--valid-skip-threshold",
+        type=float,
+        default=None,
+        help="Optional encoder P(Valid) threshold to skip LLM Step 2 in Hybrid_VBC (default: None = always verify)",
+    )
+    parser.add_argument(
+        "--models",
+        type=str,
+        default=None,
+        help=(
+            "Optional comma-separated subset of models to run "
+            "(e.g. 'Pure_DeBERTa,Hybrid_VBC' or 'ZeroShot,CoT,VBC_Ablated,VBC')"
+        ),
+    )
     return parser
 
 
 def main() -> None:
     args = build_arg_parser().parse_args()
+
+    step1_router = (
+        PrecomputedStep1Router(
+            args.step1_predictions,
+            valid_skip_threshold=args.valid_skip_threshold,
+        )
+        if args.step1_predictions
+        else None
+    )
+    selected_models = (
+        [m.strip() for m in args.models.split(",") if m.strip()] if args.models else None
+    )
 
     llm = LLMClient(
         model=args.model,
@@ -310,19 +410,29 @@ def main() -> None:
     metrics_file = results_dir / "experiment_metrics.json"
     preds_file = results_dir / "predictions.json"
 
+    run_config = llm.decoding_metadata()
+    if step1_router is not None:
+        run_config["step1_predictions_path"] = str(step1_router.predictions_path)
+        run_config["step1_predictions_meta"] = step1_router.metadata
+        run_config["valid_skip_threshold"] = step1_router.valid_skip_threshold
+
     all_metrics: dict[str, dict] = {
         "model": llm.model,
-        "run_config": llm.decoding_metadata(),
+        "run_config": run_config,
     }
     all_predictions: dict[str, dict] = {}
-    if args.dataset not in ("all", "eval_suite", "dev_suite") and not args.limit:
+    merge_existing = (
+        (args.dataset not in ("all", "eval_suite", "dev_suite", "hybrid_dev_suite") or selected_models is not None)
+        and not args.limit
+    )
+    if merge_existing:
         if metrics_file.exists():
             try:
                 existing_m = json.loads(metrics_file.read_text(encoding="utf-8"))
                 if isinstance(existing_m, dict):
                     all_metrics.update(existing_m)
                     all_metrics["model"] = llm.model
-                    all_metrics["run_config"] = llm.decoding_metadata()
+                    all_metrics["run_config"] = run_config
             except (OSError, json.JSONDecodeError):
                 pass
         if preds_file.exists():
@@ -339,15 +449,14 @@ def main() -> None:
         selected_keys = ["triplets", "cocolofa_full", "scheme_foils"]
     elif args.dataset == "dev_suite":
         selected_keys = ["triplets", "cocolofa_dev_sample", "scheme_foils"]
+    elif args.dataset == "hybrid_dev_suite":
+        selected_keys = ["triplets_cocolofa8", "cocolofa_dev_sample", "scheme_foils"]
     else:
         selected_keys = [args.dataset]
 
     for ds_key in selected_keys:
         spec = DATASET_SPECS[ds_key]
-        ds_path = PROJECT_ROOT / "data" / spec["filename"]
-        ds_items = json.loads(ds_path.read_text(encoding="utf-8"))
-        if args.limit:
-            ds_items = ds_items[: args.limit]
+        ds_items = load_dataset_items(spec, PROJECT_ROOT / "data", limit=args.limit)
         ds_metrics, ds_preds = run_models_on_dataset(
             ds_items,
             llm,
@@ -355,9 +464,17 @@ def main() -> None:
             spec["display_name"],
             allow_abstention=spec.get("allow_abstention"),
             workers=args.workers,
+            step1_router=step1_router,
+            selected_models=selected_models,
         )
-        all_metrics[ds_key] = ds_metrics
-        all_predictions[ds_key] = ds_preds
+        if selected_models is not None and isinstance(all_metrics.get(ds_key), dict):
+            all_metrics[ds_key].update(ds_metrics)
+        else:
+            all_metrics[ds_key] = ds_metrics
+        if selected_models is not None and isinstance(all_predictions.get(ds_key), dict):
+            all_predictions[ds_key].update(ds_preds)
+        else:
+            all_predictions[ds_key] = ds_preds
         print_summary_table(
             f"{spec['display_name']} Results",
             ds_metrics,

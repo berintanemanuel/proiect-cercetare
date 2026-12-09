@@ -2054,3 +2054,109 @@ def test_classify_hybrid_vbc_makes_single_llm_call_and_preserves_step2_step3(tmp
     assert res_skip["verifications"] == []
 
 
+def test_run_experiments_supports_triplets_cocolofa8_and_hybrid_cli_flags():
+    """Verify triplets_cocolofa8 filtering (336 items) and Hybrid VBC CLI flags in run_experiments."""
+    from scripts.run_experiments import DATASET_SPECS, build_arg_parser, load_dataset_items
+
+    assert "triplets_cocolofa8" in DATASET_SPECS
+    spec = DATASET_SPECS["triplets_cocolofa8"]
+    assert spec["filename"] == "context_triplets.json"
+    assert spec["classes"] == COCOLOFA_FALLACY_CLASSES
+    assert spec["is_triplets"] is True
+    assert spec["filter_fallacy_classes"] == COCOLOFA_FALLACY_CLASSES
+
+    c8_items = load_dataset_items(spec, PROJECT_ROOT / "data")
+    assert len(c8_items) == 336
+    assert Counter(x["split"] for x in c8_items) == {"original_v1": 96, "blind_v2": 240}
+    assert all(x["fallacy_type"] in COCOLOFA_FALLACY_CLASSES for x in c8_items)
+
+    parsed = build_arg_parser().parse_args(
+        [
+            "--dataset",
+            "triplets_cocolofa8",
+            "--step1-predictions",
+            "deberta_step1.json",
+            "--valid-skip-threshold",
+            "0.92",
+            "--models",
+            "Pure_DeBERTa,Hybrid_VBC",
+        ]
+    )
+    assert parsed.dataset == "triplets_cocolofa8"
+    assert parsed.step1_predictions == "deberta_step1.json"
+    assert parsed.valid_skip_threshold == pytest.approx(0.92)
+    assert parsed.models == "Pure_DeBERTa,Hybrid_VBC"
+
+    parsed_suite = build_arg_parser().parse_args(["--dataset", "hybrid_dev_suite"])
+    assert parsed_suite.dataset == "hybrid_dev_suite"
+
+
+def test_run_models_on_dataset_with_step1_router_logs_1_call_per_item(tmp_path: Path):
+    """Verify runner executes Pure_DeBERTa (0 calls) and Hybrid_VBC (1 call/item) with model filtering."""
+    from scripts.run_experiments import run_models_on_dataset
+    from src.step1_router import PrecomputedStep1Router, build_step1_record_from_probs
+
+    rec = build_step1_record_from_probs(
+        {
+            "Appeal to Authority": 0.70,
+            "Appeal to Majority": 0.15,
+            "Appeal to Nature": 0.01,
+            "Appeal to Tradition": 0.01,
+            "Appeal to Worse Problems": 0.01,
+            "False Dilemma": 0.01,
+            "Hasty Generalization": 0.01,
+            "Slippery Slope": 0.01,
+            "Valid": 0.09,
+        }
+    )
+    preds_file = tmp_path / "step1.json"
+    preds_file.write_text(
+        json.dumps({"metadata": {"encoder_model": "microsoft/deberta-v3-base"}, "predictions": {"x1": rec, "x2": rec}}),
+        encoding="utf-8",
+    )
+    router = PrecomputedStep1Router(preds_file)
+
+    def mock_transport(messages, model, temperature):
+        prompt = messages[-1]["content"]
+        assert "VBC STEP 1" not in prompt
+        assert "VBC STEP 2" in prompt
+        return json.dumps(
+            {
+                "author_premise": "Dr. X made a claim.",
+                "author_conclusion": "The claim holds.",
+                "instantiated_scheme": "authority_citation",
+                "verifications": [
+                    {"scheme_id": "authority_citation", "question_id": "q_1_1", "state": "Satisfied", "evidence": "Verified expert"},
+                    {"scheme_id": "authority_citation", "question_id": "q_1_2", "state": "Satisfied", "evidence": "No conflict"},
+                ],
+            }
+        )
+
+    llm = LLMClient(cache_path=str(tmp_path / "cache.db"), transport=mock_transport)
+    items = [
+        {"id": "x1", "condition": "benchmark", "argument": "Dr. X says A.", "context": "Verified expert.", "true_label": "Valid"},
+        {"id": "x2", "condition": "benchmark", "argument": "Dr. X says B.", "context": "Verified expert.", "true_label": "Valid"},
+    ]
+
+    metrics_by_model, preds_by_model = run_models_on_dataset(
+        items,
+        llm,
+        COCOLOFA_FALLACY_CLASSES,
+        "HybridTest",
+        step1_router=router,
+        selected_models=("Pure_DeBERTa", "Hybrid_VBC"),
+    )
+    assert list(metrics_by_model.keys()) == ["Pure_DeBERTa", "Hybrid_VBC"]
+    assert metrics_by_model["Pure_DeBERTa"]["inference_stats"]["calls_per_item"] == 0.0
+    assert metrics_by_model["Hybrid_VBC"]["inference_stats"]["calls_per_item"] == 1.0
+    assert metrics_by_model["Pure_DeBERTa"]["fpr_all_valid"] == pytest.approx(1.0)
+    assert metrics_by_model["Hybrid_VBC"]["fpr_all_valid"] == pytest.approx(0.0)
+    assert [p["model_name"] for p in preds_by_model["Hybrid_VBC"]] == ["Hybrid_VBC", "Hybrid_VBC"]
+
+    with pytest.raises(ValueError, match="Unknown model"):
+        run_models_on_dataset(items, llm, COCOLOFA_FALLACY_CLASSES, "Bad", selected_models=("BogusModel",))
+    with pytest.raises(ValueError, match="step1"):
+        run_models_on_dataset(items, llm, COCOLOFA_FALLACY_CLASSES, "NoRouter", selected_models=("Hybrid_VBC",))
+
+
+
