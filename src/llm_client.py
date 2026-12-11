@@ -147,6 +147,53 @@ def extract_json_object(raw_text: str) -> dict:
     raise ValueError(f"Unbalanced JSON braces in response: {raw_text[:200]}")
 
 
+def _salvage_truncated_json(raw_text: str) -> dict | None:
+    """Attempt to close a truncated JSON object (e.g. hit max_tokens inside a trailing string)."""
+    cleaned = raw_text.strip()
+    cleaned = re.sub(r"<think>.*?</think>", "", cleaned, flags=re.DOTALL).strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+        cleaned = re.sub(r"\s*```$", "", cleaned)
+
+    start = cleaned.find("{")
+    if start == -1:
+        return None
+    frag = cleaned[start:]
+
+    stack: list[str] = []
+    in_str = False
+    escape = False
+    for ch in frag:
+        if escape:
+            escape = False
+            continue
+        if ch == "\\" and in_str:
+            escape = True
+            continue
+        if ch == '"':
+            in_str = not in_str
+            continue
+        if not in_str:
+            if ch == "{":
+                stack.append("}")
+            elif ch == "[":
+                stack.append("]")
+            elif ch in ("}", "]") and stack and stack[-1] == ch:
+                stack.pop()
+
+    if not stack and not in_str:
+        return _try_parse_json_dict(frag)
+
+    repaired = frag.rstrip()
+    if escape:
+        repaired = repaired[:-1]
+    if in_str:
+        repaired += '"'
+    repaired = re.sub(r",\s*$", "", repaired)
+    repaired += "".join(reversed(stack))
+    return _try_parse_json_dict(repaired)
+
+
 def _is_local_endpoint(url: str) -> bool:
     """Return True if the endpoint targets a local loopback host (e.g. LM Studio or Ollama)."""
     hostname = urllib.parse.urlparse(url).hostname
@@ -465,15 +512,18 @@ class LLMClient:
         self,
         messages: list[dict[str, str]],
         temperature_override: float | None = None,
+        frequency_penalty_override: float | None = None,
     ) -> tuple[str, dict[str, int] | None, float]:
         self._thread_local.last_http_usage = None
         self._thread_local.last_http_latency_ms = None
         self._thread_local.temperature_override = temperature_override
+        self._thread_local.frequency_penalty_override = frequency_penalty_override
         t0 = time.perf_counter()
         try:
             raw_text = self._invoke_model(messages)
         finally:
             self._thread_local.temperature_override = None
+            self._thread_local.frequency_penalty_override = None
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         http_lat = getattr(self._thread_local, "last_http_latency_ms", None)
         http_usage = getattr(self._thread_local, "last_http_usage", None)
@@ -523,14 +573,19 @@ class LLMClient:
                 self._delete_cached_responses(base_messages)
 
         last_err: Exception | None = None
+        last_raw_text: str = ""
+        last_usage: dict[str, int] | None = None
+        last_lat_ms: float = 0.0
         for attempt in range(4):
             if attempt == 0:
                 messages = base_messages
                 temp_override = None
+                freq_penalty = None
             else:
                 with self._lock:
                     self._stats["json_retries"] += 1
                 temp_override = round(min(0.7, max(self.temperature, 0.2 * attempt)), 2)
+                freq_penalty = round(min(1.0, 0.35 * attempt), 2)
                 messages = [
                     {"role": "system", "content": system_prompt},
                     {
@@ -546,7 +601,9 @@ class LLMClient:
             raw_text, usage, lat_ms = self._invoke_model_with_meta(
                 messages,
                 temperature_override=temp_override,
+                frequency_penalty_override=freq_penalty,
             )
+            last_raw_text, last_usage, last_lat_ms = raw_text, usage, lat_ms
             with self._lock:
                 self._stats["live_calls"] += 1
                 self._record_usage_unlocked(usage, lat_ms)
@@ -558,6 +615,18 @@ class LLMClient:
                 return parsed
             except (ValueError, json.JSONDecodeError) as err:
                 last_err = err
+
+        salvaged = _salvage_truncated_json(last_raw_text)
+        if salvaged is not None:
+            with self._lock:
+                self._stats["total_requests"] += 1
+            self._save_cached_response(
+                base_messages,
+                json.dumps(salvaged, ensure_ascii=False),
+                usage=last_usage,
+                latency_ms=last_lat_ms,
+            )
+            return salvaged
 
         raise ValueError(f"Failed to parse JSON after retries: {last_err}") from last_err
 
@@ -598,6 +667,9 @@ class LLMClient:
             }
             if self.max_tokens is not None:
                 payload_obj["max_tokens"] = self.max_tokens
+            freq_penalty = getattr(self._thread_local, "frequency_penalty_override", None)
+            if freq_penalty is not None and not is_gemini:
+                payload_obj["frequency_penalty"] = float(freq_penalty)
             if self.disable_thinking:
                 payload_obj["chat_template_kwargs"] = {"enable_thinking": False}
             body = json.dumps(payload_obj).encode("utf-8")
