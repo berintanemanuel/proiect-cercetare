@@ -1,0 +1,82 @@
+[
+  {
+    "triplet_id": "t85",
+    "fallacy_type": "Slippery Slope",
+    "domain": "local_law",
+    "argument": "If the city council grants a height variance for the Elm Street office building, neighboring developers will obtain the same exemptions and the historic riverfront will lose its low-rise skyline within five years.",
+    "supporting_context": "The zoning board scheduled public comment for 6:30 p.m. in Council Chambers, with overflow seating arranged in the main foyer. The historic riverfront district spans twelve blocks along the north embankment and currently consists of four-story brick storefronts. Under state equal-treatment zoning law, granting a non-hardship height variance automatically voids the uniform four-story cap for adjacent parcels, where six developers hold conditional ten-story permits awaiting docket entry.",
+    "undermining_context": "The zoning board scheduled public comment for 6:30 p.m. in Council Chambers, with overflow seating arranged in the main foyer. The historic riverfront district spans twelve blocks along the north embankment and currently consists of four-story brick storefronts. The Elm Street variance applies solely to an irregular flood-plain bedrock slope under a narrow hardship clause that creates no precedent, while altering height caps on other parcels requires a two-thirds voter referendum."
+  },
+  {
+    "triplet_id": "t86",
+    "fallacy_type": "Slippery Slope",
+    "domain": "fisheries",
+    "argument": "Nora: The harbor commission is weighing a ten-percent increase in the spring herring quota for coastal vessels.\nLiam: If they lift the herring quota now, offshore factory fleets will enter the bay, juvenile cod stocks will collapse, and the local fishing co-op will fold.",
+    "supporting_context": "Federal access rules automatically open the inner bay to offshore factory trawlers whenever total herring quota crosses the proposed threshold with no mid-season pause clause, and local cod fry rely almost exclusively on spring herring for forage while cod accounts for eighty-five percent of co-op revenue. The commission posted draft minutes on the pier bulletin board. Fuel barges normally resupply the harbor on alternating Wednesdays.",
+    "undermining_context": "Permanent maritime boundaries prohibit offshore factory vessels from entering within twelve nautical miles of the bay regardless of herring quota levels, spring herring biomass stands forty percent above its twenty-year mean, and fishery rules trigger automatic mid-season closures if cod forage indices fall five percent. The commission posted draft minutes on the pier bulletin board. Fuel barges normally resupply the harbor on alternating Wednesdays."
+  },
+  {
+    "triplet_id": "t87",
+    "fallacy_type": "Slippery Slope",
+    "domain": "museum_conservation",
+    "argument": "If the museum permits private corporate receptions inside the sculpture gallery, catering mishaps will increase, insurers will cancel our fine-art policy, and international museums will stop lending us exhibitions.",
+    "supporting_context": "Under the museum's syndicate insurance contract—reviewed during Tuesday's trustee lunch in the south boardroom—serving food or drinks inside Class-A sculpture galleries automatically voids coverage for loaned marble works with no cure period. Major foreign lending institutions legally forbid exhibition loans to venues lacking continuous syndicate fine-art coverage.",
+    "undermining_context": "The museum's syndicate insurer already issued a written endorsement covering dry-catered receptions behind stanchion barriers with trained gallery guards, as confirmed during Tuesday's trustee lunch in the south boardroom. Six international partner museums routinely lend works to peer galleries hosting identical barrier-protected evening receptions without policy cancellations."
+  },
+  {
+    "triplet_id": "t88",
+    "fallacy_type": "Slippery Slope",
+    "domain": "telecommunications",
+    "argument": "If the municipal fiber board waives pole-attachment inspection fees for one regional broadband carrier, rival providers will claim identical waivers, safety audits will go unfunded, and neighborhood utility poles will begin failing.",
+    "supporting_context": "State telecom parity statutes compel municipal utilities to extend any attachment fee waiver automatically to every competing carrier sharing those poles without a separate vote. Pole-inspection crews are funded entirely by attachment fees, and twenty-eight percent of timber poles already approach structural wind-load limits ahead of winter gales. Maintenance trucks completed routine brake inspections on Thursday.",
+    "undermining_context": "State telecom statutes allow one-time fee waivers strictly for low-income rural buildout corridors without creating any entitlement for commercial urban carriers. Pole-safety inspections are paid out of the city's dedicated electric-rate maintenance fund rather than broadband attachment fees, keeping inspection schedules fully staffed regardless of waivers. Maintenance trucks completed routine brake inspections on Thursday."
+  },
+  {
+    "triplet_id": "t89",
+    "fallacy_type": "Slippery Slope",
+    "domain": "finance_insurance",
+    "argument": "Vera: The credit committee is considering lowering minimum credit scores by twenty points for small-business equipment loans.\nHugo: If we loosen underwriting floors now, loan officers will approve high-risk borrowers, defaults will surge, and the credit union will lose its federal capital rating.",
+    "supporting_context": "Loan officers receive volume bonuses tied strictly to loan originations with no clawback for early defaults, and automated software approves every application above the score floor without secondary sign-off. Because reserve ratios sit half a percent above the federal corrective-action line noted in March's quarterly filing, a modest uptick in equipment defaults would trigger mandatory downgrade proceedings.",
+    "undermining_context": "Every loan below the current score tier still requires manual approval by two senior credit officers plus a twenty-five-percent cash collateral lien, and total lending in that bracket is capped at two percent of assets. Even under worst-case default stress tests presented in March's quarterly filing, capital reserves stay four full percentage points above federal rating minimums."
+  },
+  {
+    "triplet_id": "t90",
+    "fallacy_type": "Slippery Slope",
+    "domain": "forestry",
+    "argument": "If the park service opens the lower ridge trail to electric mountain bikes, gas dirt bikes will follow onto the slopes, creek banks will erode, and native trout spawning beds will disappear.",
+    "supporting_context": "The state's trail-access statute classifies any path opened to battery-assisted cycles as a motorized corridor absent legislative reclassification, automatically permitting gas dirt bikes once electric bikes are allowed. Rangers hold no citation authority against dirt bikes on motorized corridors, and fine trail-rut silt washes straight into downstream gravel redds. Trailhead signs were repainted in May. Biologists confirmed two seasons of siltation suffice to suffocate trout eggs.",
+    "undermining_context": "Park rules draw a binding statutory boundary separating low-power pedal-assist bicycles from throttle-driven gas motorcycles, enforced by steel pinch-gates at trailheads and acoustic trail cameras. Neighboring national forests opened comparable ridge paths to pedal-assist bikes six years ago with no dirt-bike incursion and steady creek turbidity readings. Trailhead signs were repainted in May. Volunteer crews maintain rock-armored water bars at every creek crossing."
+  },
+  {
+    "triplet_id": "t91",
+    "fallacy_type": "Slippery Slope",
+    "domain": "emergency_services",
+    "argument": "If the county shifts non-urgent ambulance transfers to private contractors, municipal paramedics will lose core revenue, rural fire stations will close, and highway crash response times will double.",
+    "supporting_context": "Non-urgent hospital transfers supply sixty-two percent of the county EMS district's operating budget, and statutory tax caps bar property levies from replacing lost billing revenue reviewed at Monday's county session. Without transfer receipts, three rural fire-EMS stations face scheduled closure next quarter, stretching highway trauma response times from nine to nineteen minutes.",
+    "undermining_context": "Rural fire stations and highway trauma ambulances are financed by a dedicated county property-tax levy legally walled off from hospital-transfer billing, as verified at Monday's county session. Shifting routine inter-facility transfers to private vans keeps municipal paramedic crews staged at rural highway stations, shortening crash response times by three minutes."
+  },
+  {
+    "triplet_id": "t92",
+    "fallacy_type": "Slippery Slope",
+    "domain": "education",
+    "argument": "If the university lets undergraduates substitute one foreign-language semester with an applied data course, literature seminar enrollments will collapse and the humanities faculty will be dissolved within four years.",
+    "supporting_context": "University budget bylaws automatically dissolve any department whose credit-hour share stays below six percent for two straight academic years, and required language courses currently supply seventy-four percent of humanities teaching credits. Surveys collected during autumn orientation showed eighty-five percent of freshmen plan to pick the data substitution immediately, pushing humanities credit hours below the automatic threshold within three semesters.",
+    "undermining_context": "The substitution applies solely to one intermediate semester for engineering majors—roughly eight percent of undergraduates—while arts, social-science, and business students retain the full four-semester language core. Humanities staffing is protected by a dedicated endowment and tenured-faculty charter rather than per-credit revenue formulas, as summarized in the autumn orientation handbook."
+  },
+  {
+    "triplet_id": "t93",
+    "fallacy_type": "Slippery Slope",
+    "domain": "maritime_shipping",
+    "argument": "Gavin: The port authority wants to let container ships idle on auxiliary diesel during holiday overflow days instead of plugging into shore power.\nAmina: If we allow holiday exemptions, shipping lines will stop booking shore plugs altogether, harbor sulfur levels will climb, and we will forfeit our federal air-quality grant.",
+    "supporting_context": "Under carrier tariff contracts, any temporary shore-power waiver activates a most-favored-berth clause permitting every signatory line to opt out of shore hookups for the entire quarter. The port's federal clean-air grant enforces a ninety-percent quarterly plug-in floor with automatic forfeiture upon breach. Dock clerks updated holiday crane schedules last week. Air monitors show auxiliary idling across two berths pushes sulfur readings above grant limits within ten days.",
+    "undermining_context": "The proposed exemption covers strictly four designated federal holidays when all twelve electrified berths are already occupied, verified through automated occupancy logs reviewed by harbor inspectors. Carriers remain contractually obligated to plug in whenever an electrified slip opens, and federal grant officers confirmed in writing that four overflow days keep compliance above ninety-eight percent. Dock clerks updated holiday crane schedules last week. Offshore winds keep holiday sulfur readings well under ceiling limits."
+  },
+  {
+    "triplet_id": "t94",
+    "fallacy_type": "Slippery Slope",
+    "domain": "waste_management",
+    "argument": "If the city changes curbside recycling from weekly to biweekly pickup, households will toss overflow paper into regular trash, landfill tipping fees will surge, and the municipal sorting plant will shut down.",
+    "supporting_context": "Narrow rowhouses across the city lack storage for larger bins, and the sorting plant's municipal contract—reviewed during Thursday's sanitation briefing—includes a minimum-tonnage termination clause if inbound fiber falls twenty percent. Pilot routes in two dense wards showed biweekly bins overflowing by day nine, diverting thirty percent of paper into landfill trucks.",
+    "undermining_context": "Alongside biweekly collection, the city is supplying ninety-six-gallon wheeled carts holding double the capacity of existing tubs, a distribution plan approved at Thursday's sanitation briefing. Six comparable cities adopting biweekly large-cart service maintained steady recycling tonnage, stable sorting-plant revenue, and twelve-percent lower diesel fleet expenses."
+  }
+]

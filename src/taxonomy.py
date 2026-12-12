@@ -53,61 +53,62 @@ SCHEME_DESCRIPTIONS: dict[str, str] = {
     "authority_citation": "Citing an expert, specialist, institution, or authority figure to support a claim.",
     "popular_consensus": "Appealing to what most people do, believe, vote for, or adopt as evidence for a claim.",
     "disjunctive_framing": "Presenting an either-or choice between two options or outcomes.",
-    "sample_generalization": "Drawing a general conclusion about a group or product based on observed examples or a sample.",
+    "sample_generalization": "Drawing a general conclusion about a group, category, or phenomenon based on observed examples or a sample.",
     "consequence_chain": "Predicting that an initial action will trigger a chain of subsequent events leading to an extreme outcome.",
     "causal_claim": "Arguing that one event or action caused another based on timing or observed correlation.",
     "analogical_comparison": "Comparing two different situations or domains to argue that what holds in one also holds in the other.",
     "speaker_critique": "Questioning or rejecting a claim by pointing to the personal attributes, past actions, or background of the speaker.",
-    "naturalness_appeal": "Arguing that an option is better, safer, or healthier because it is natural rather than synthetic/artificial.",
-    "tradition_appeal": "Arguing that a practice should be kept because it has traditionally been done that way for a long time.",
+    "naturalness_appeal": "Arguing that something is good, right, safer, or acceptable because it is natural (or bad/wrong because it is unnatural).",
+    "tradition_appeal": "Arguing that a practice, rule, or belief is right or should be kept because it has traditionally been done or held that way for a long time.",
     "relative_privation": "Arguing that a complaint or issue should be set aside because a more severe problem exists.",
 }
 
 # The 2 critical verification questions checked against context in Step 2
+# (q_i_1 = primary affirmative warrant; q_i_2 = secondary defeater/disqualifier check)
 SCHEME_QUESTIONS: dict[str, list[tuple[str, str]]] = {
     "authority_citation": [
-        ("q_1_1", "Is the cited person or institution an objective, verified expert in the specific field of the claim, with credentials confirmed by the context rather than merely asserted by the speaker?"),
-        ("q_1_2", "Is the citation free from conflicts of interest, personal bias, or misapplication of the source's actual scope in the context?"),
+        ("q_1_1", "Does the cited source possess verified, relevant expertise or recognized authority in the specific domain of the claim?"),
+        ("q_1_2", "Is the cited claim free from disqualifying bias or conflicts of interest, and consistent with supporting evidence or broader consensus in that field?"),
     ],
     "popular_consensus": [
-        ("q_2_1", "Is majority preference or widespread adoption a logically valid indicator for this specific claim, and is the claimed consensus verified by concrete data in the context rather than asserted as a sweeping truism?"),
-        ("q_2_2", "Does the argument rely on substantive evidence in the context rather than using popularity, numbers, or bandwagon pressure to prove a policy, moral, or factual conclusion?"),
+        ("q_2_1", "Is the claimed majority view, vote, or widespread adoption substantively established and logically relevant to the type of conclusion being drawn?"),
+        ("q_2_2", "Does independent factual, practical, or domain-relevant evidence support—or remain consistent with—the conclusion, without counter-evidence that undermines the popular view?"),
     ],
     "disjunctive_framing": [
-        ("q_3_1", "Are the two presented options genuinely the only possible choices under the factual, legal, or physical constraints in the context?"),
-        ("q_3_2", "Does the context confirm there are no viable middle-ground compromises, gradations, or third alternatives being ignored?"),
+        ("q_3_1", "Are the presented options genuinely mutually exclusive and exhaustive under the actual constraints of the situation?"),
+        ("q_3_2", "Are viable middle-ground compromises, gradations, or additional alternatives genuinely unavailable or ruled out?"),
     ],
     "sample_generalization": [
-        ("q_4_1", "Is the observed sample or example in the context large and comprehensive enough to justify the broad generalization?"),
-        ("q_4_2", "Is the generalization free from cherry-picking, isolated anecdotes, or stereotyping an entire group from a few cases?"),
+        ("q_4_1", "Is the observed sample or set of cases sufficiently large and broad to support the scope of the generalization?"),
+        ("q_4_2", "Is the sample representative of the target population, free from selection bias, cherry-picking, or unaddressed counterexamples?"),
     ],
     "consequence_chain": [
-        ("q_5_1", "Is every step in the predicted chain of consequences backed by a concrete, proven causal or legal mechanism in the context rather than speculative escalation?"),
-        ("q_5_2", "Does the context confirm there are no safeguards, policy limits, or stopping points that would prevent the extreme outcome?"),
+        ("q_5_1", "Is each transition in the predicted chain of consequences supported by a substantiated causal, institutional, or precedential mechanism?"),
+        ("q_5_2", "Are effective safeguards, limits, or intervening factors that would halt the escalation demonstrably absent or insufficient?"),
     ],
     "causal_claim": [
-        ("q_6_1", "Is there a verified causal mechanism or controlled evidence in the context showing the first event actually caused the second?"),
-        ("q_6_2", "Have alternative confounding explanations (such as a third factor or coincidence) been ruled out by the context?"),
+        ("q_6_1", "Is there a substantiated causal mechanism or systematic evidence showing that the proposed cause actually produced the effect, beyond mere timing or correlation?"),
+        ("q_6_2", "Are plausible alternative explanations—such as a confounding factor, reverse causation, or coincidence—adequately ruled out?"),
     ],
     "analogical_comparison": [
-        ("q_7_1", "Do the two compared situations share the core structural properties that matter for the conclusion?"),
-        ("q_7_2", "Are there no critical differences in the context that break or invalidate the analogy?"),
+        ("q_7_1", "Do the two compared cases share the specific structural properties that are relevant to the conclusion under the given circumstances?"),
+        ("q_7_2", "Are the two compared cases free from critical differences (disanalogies) that would undermine transferring the conclusion from one to the other?"),
     ],
     "speaker_critique": [
-        ("q_8_1", "Does the claim being critiqued rely purely on the speaker's uncorroborated personal word, making their personal credibility directly relevant to the truth of the claim?"),
-        ("q_8_2", "Does the critique address the substance of the argument rather than dismissing it because of the speaker's personal traits, motives, or alleged hypocrisy?"),
+        ("q_8_1", "Does evaluating the criticized claim materially depend on the speaker's personal credibility, trustworthiness, or relevant competence rather than on independently verifiable evidence?"),
+        ("q_8_2", "Is the cited personal conduct, track record, or inconsistency factually substantiated and directly pertinent to the specific claim being questioned?"),
     ],
     "naturalness_appeal": [
-        ("q_9_1", "Does the provided Context contain explicit scientific, clinical, or empirical data proving that the 'natural' option or behavior is superior, rather than the speaker merely asserting that something is 'natural'?"),
-        ("q_9_2", "Does the provided Context explicitly rule out risks or downsides of the 'natural' option via controlled testing, rather than relying on the assumption or metaphor that what is 'natural' is automatically right or inevitable?"),
+        ("q_9_1", "Is the claimed advantage, legitimacy, or undesirability of the option backed by substantive functional, empirical, or normative evidence independent of its being labeled 'natural' or 'unnatural'?"),
+        ("q_9_2", "Are significant harms, limitations, or downsides of the favored option—as well as relevant merits of the rejected alternative—adequately ruled out or accounted for?"),
     ],
     "tradition_appeal": [
-        ("q_10_1", "Does the provided Context explicitly document a specific technical, engineering, or statutory requirement that mandates keeping the old historical practice, rather than the speaker appealing to 'time-honored tradition' or 'the old way'?"),
-        ("q_10_2", "Does the provided Context explicitly confirm through comparative evaluation that the traditional practice outperforms modern reforms?"),
+        ("q_10_1", "Are there substantive, currently applicable functional, institutional, or practical reasons that continue to justify keeping the established practice beyond its age or longevity alone?"),
+        ("q_10_2", "Does the established practice remain effective under current conditions, without demonstrated harms or superior alternatives that outweigh the costs of changing it?"),
     ],
     "relative_privation": [
-        ("q_11_1", "Does the provided Context explicitly state a fixed budget figure or shared personnel limit proving that addressing the first issue makes it mathematically impossible to address the second issue?"),
-        ("q_11_2", "Does the speaker avoid minimizing, dismissing, or redirecting attention away from the article's topic by pointing to other severe problems (such as poverty, war, dictators, or the economy)?"),
+        ("q_11_1", "Do the two issues genuinely compete for the same limited resources, capacity, or decision-making authority?"),
+        ("q_11_2", "Does acting on the smaller issue directly delay or impede resolving the more urgent problem, ruling out independent or concurrent handling?"),
     ],
 }
 

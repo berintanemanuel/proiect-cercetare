@@ -1,0 +1,82 @@
+[
+  {
+    "triplet_id": "t145",
+    "fallacy_type": "Appeal to Worse Problems",
+    "domain": "telecommunications",
+    "argument": "The regional network group shouldn't spend this week troubleshooting intermittent lobby Wi-Fi drops at three branch offices while storm damage has left twelve rural cell towers running on failing backup generators.",
+    "supporting_context": "Operations supervisors held their morning briefing at the Pinecrest dispatch center after freezing rain cleared overnight. All twelve rural towers carry emergency 911 traffic for mountain townships whose backup batteries have forty-eight hours of charge left. The utility employs a single eight-person engineering crew certified for both indoor routers and tower power switches, with federal rules barring outside emergency contractors, so lobby visits directly pull technicians off tower repairs.",
+    "undermining_context": "Operations supervisors held their morning briefing at the Pinecrest dispatch center after freezing rain cleared overnight. All twelve rural towers carry emergency 911 traffic for mountain townships whose backup batteries have forty-eight hours of charge left. Branch lobby Wi-Fi is covered under a prepaid maintenance contract with an external commercial IT vendor supplying its own technicians and separate administrative funds, requiring zero engineers, vehicles, or money from the tower-repair division."
+  },
+  {
+    "triplet_id": "t146",
+    "fallacy_type": "Appeal to Worse Problems",
+    "domain": "education",
+    "argument": "Maya: Parents petitioned the school board to replace the damaged acoustic panels in the middle school band room this semester.\nTariq: We can't put effort into soundproofing a band room when three elementary schools still have leaking cafeteria roofs needing urgent replacement.",
+    "supporting_context": "The district's capital-repair account holds only enough balance for one project before hitting statutory reserve floors, and the same six-person facilities carpentry crew handles both ceiling acoustics and roof decking, meaning band-room work would stall roof repairs on two elementary campuses through spring rains. Board packets were distributed on Friday afternoon. Bus route maps for the winter term remain posted in the lobby.",
+    "undermining_context": "A private arts foundation already awarded a restricted grant legally usable solely for band-room acoustics through an external specialty installer before June, drawing no funds, staff hours, or scheduling slots away from the separate capital bond financing the elementary cafeteria roof replacements. Board packets were distributed on Friday afternoon. Bus route maps for the winter term remain posted in the lobby."
+  },
+  {
+    "triplet_id": "t147",
+    "fallacy_type": "Appeal to Worse Problems",
+    "domain": "maritime_shipping",
+    "argument": "Port operations shouldn't tie up resources this week lifting three sunken mooring blocks out of the recreational boat basin while a collapsed timber fender is blocking the main passenger ferry slip.",
+    "supporting_context": "The port operates a single heavy-lift crane barge certified for inner-harbor depths, manned by one rotating marine rigging crew. Harbor dispatch schedules filed Tuesday confirm moving that crane barge into the recreational boat basin directly delays clearing the commercial passenger ferry slip by three full operating days.",
+    "undermining_context": "Recreational marina divers already staged inflatable lift bags and a small utility skiff at the boat basin Tuesday morning. Raising the light mooring blocks by diver skiff runs independently of the heavy-lift crane barge and tug crews clearing the collapsed timber fender at the passenger ferry slip."
+  },
+  {
+    "triplet_id": "t148",
+    "fallacy_type": "Appeal to Worse Problems",
+    "domain": "local_law",
+    "argument": "The city council shouldn't devote Tuesday's session to debating uniform paint colors for historic streetlamps while the emergency floodplain evacuation ordinance still awaits final passage before storm season.",
+    "supporting_context": "State open-meetings rules restrict Tuesday's special calendar to one ninety-minute floor window before the coastal-storm grant filing deadline closes at midnight. Debating streetlamp paint amendments pushes the evacuation ordinance past the statutory cutoff, leaving emergency shelters unfunded for autumn storms. Clerks placed printed ordinance binders at every seat by noon.",
+    "undermining_context": "The streetlamp paint proposal sits on the agenda of the separate Historic Design Subcommittee meeting Wednesday morning, leaving Tuesday's full council docket reserved entirely for the emergency floodplain evacuation vote. Reviewing paint standards in subcommittee pulls neither council floor minutes nor legal-drafting staff away from enacting the storm ordinance on schedule. Clerks placed printed ordinance binders at every seat by noon."
+  },
+  {
+    "triplet_id": "t149",
+    "fallacy_type": "Appeal to Worse Problems",
+    "domain": "healthcare_operations",
+    "argument": "Farah: The orthopedic clinic asked to schedule twelve routine marathon-runner knee scans this afternoon.\nLeon: We shouldn't spend afternoon imaging slots on elective knee scans while emergency triage has six stroke-alert patients waiting for urgent brain scans.",
+    "supporting_context": "The rural community hospital operates a single high-field MRI scanner serving both emergency neurology and outpatient orthopedics, so booking twelve elective knee scans occupies the magnet past midnight and pushes stroke-alert imaging outside critical clot-treatment windows. Radiology staff posted shift handoffs beside the nurses' station.",
+    "undermining_context": "The orthopedic wing runs its own dedicated low-field extremity MRI scanner staffed by an orthopedic technologist, completely separate from the emergency department's high-field neuro-imaging suite and stroke team. Completing afternoon knee scans leaves every emergency brain-scanner slot and neuroradiologist immediately available for incoming stroke alerts. Radiology staff posted shift handoffs beside the nurses' station."
+  },
+  {
+    "triplet_id": "t150",
+    "fallacy_type": "Appeal to Worse Problems",
+    "domain": "renewable_energy",
+    "argument": "The municipal utility shouldn't bring the new riverwalk decorative floodlights online this July while peak afternoon heat is pushing the regional cold-storage warehouse substation toward brownouts.",
+    "supporting_context": "Both the riverwalk promenade and the regional cold-storage warehouse draw power from Feeder 7 on the north substation, whose aging step-down transformer is operating at ninety-seven percent thermal load during July evenings. Energizing the riverwalk floodlights pushes Feeder 7 past automatic trip limits, risking spoilage across twelve tons of stored produce. Utility clerks updated storm-call rosters Thursday. Replacement transformers will not ship from the factory until September.",
+    "undermining_context": "The new riverwalk floodlights operate on standalone pole-mounted solar panels paired with lithium battery packs disconnected completely from the city distribution grid and north substation. Switching on the evening promenade lamps draws no current from Feeder 7 and adds no thermal stress to the transformer supplying the cold-storage warehouse. Utility clerks updated storm-call rosters Thursday. Electrical inspectors verified the isolated battery controllers last week."
+  },
+  {
+    "triplet_id": "t151",
+    "fallacy_type": "Appeal to Worse Problems",
+    "domain": "aviation_logistics",
+    "argument": "Aircraft maintenance crews shouldn't schedule cosmetic stripe repainting on the executive charter jet this week while three regional air-ambulance helicopters await mandatory hydraulic landing-gear overhauls.",
+    "supporting_context": "The regional airfield operates only one heated hangar certified for both urethane paint spraying and clean hydraulic rotorcraft assembly under federal aviation maintenance standards. Painting the charter jet locks that bay for ninety-six hours of fume curing, stalling air-ambulance landing-gear overhauls tracked since Monday's ramp inspection.",
+    "undermining_context": "Cosmetic stripe repainting takes place inside the detached south paint shed staffed by an airframe-finish technician who holds no rotorcraft hydraulic license. Repainting the jet leaves the heated north maintenance hangar and helicopter mechanics wholly free to finish the air-ambulance overhauls tracked since Monday's ramp inspection."
+  },
+  {
+    "triplet_id": "t152",
+    "fallacy_type": "Appeal to Worse Problems",
+    "domain": "museum_conservation",
+    "argument": "Curators shouldn't spend this quarter re-gilding chipped plaster picture frames in the entrance lobby while active bronze disease is spreading across our loaned Mediterranean vessel collection.",
+    "supporting_context": "The regional museum employs just two accredited conservators, both cross-assigned to oversee historic plaster gilding and archaeological metal stabilization under gallery humidity controls. Assigning them to lobby frames during April's exhibition schedule cuts sixty bench hours from chloride extraction needed to halt pitting on the loaned bronzes. Security guards updated patrol logs Tuesday.",
+    "undermining_context": "Lobby frame re-gilding is performed by carpentry workshop apprentices using water-based leaf in the basement studio, whereas bronze-disease stabilization takes place inside the sealed chemistry lab staffed exclusively by senior metals conservators. Restoring lobby frames draws neither bench space nor staff hours from halting corrosion on the loaned vessels. Security guards updated patrol logs Tuesday."
+  },
+  {
+    "triplet_id": "t153",
+    "fallacy_type": "Appeal to Worse Problems",
+    "domain": "rail_transport",
+    "argument": "Freya: Station operations wants crews to replace the weathered directional signs along the commuter platform during Saturday's maintenance window.\nMitch: We can't give up Saturday's track window for platform signage when signal engineers need every available hour to swap cracked switch frogs on the mainline.",
+    "supporting_context": "Replacing the overhead cantilevered platform signs requires rolling a rail-mounted boom truck onto Track 1 and shutting down overhead catenary power across the exact three-mile mainline block reserved for switch-frog welding. Safety rules forbid simultaneous crane lifts and switch-alignment testing inside one de-energized block. Dispatchers issued Saturday's lockout bulletin Friday morning. Scheduling the sign lift cuts switch-replacement time in half.",
+    "undermining_context": "The weathered directional signs attach to waist-high pedestrian railings along the outer concourse well behind permanent steel safety fences outside the electrified track clearance zone. Station carpenters swap the panels using cordless drills during daytime hours without entering the trackbed, requesting power lockouts, or overlapping with overnight mainline switch-frog crews. Dispatchers issued Saturday's lockout bulletin Friday morning. Platform gates stay clear throughout the swap."
+  },
+  {
+    "triplet_id": "t154",
+    "fallacy_type": "Appeal to Worse Problems",
+    "domain": "agriculture",
+    "argument": "The cooperative shouldn't spend tomorrow hauling ornamental straw bales to the county fairgrounds while two hundred acres of mature winter wheat still have to be combined and dried before Thursday's rainstorm.",
+    "supporting_context": "All four of the cooperative's flatbed trucks, front-end loaders, and licensed commercial drivers are booked nonstop hauling wet grain from combines to the continuous-flow dryer ahead of Thursday's forecasted downpour. Sending even one crew to haul fairground straw bales directly leaves mature winter wheat exposed to rain sprouting.",
+    "undermining_context": "Ornamental straw bales are already stacked beside the roadside barn gate, ready for pickup tomorrow morning without field equipment. County fair volunteers are loading the bales using municipal parks trailers and their own tractors without borrowing any cooperative trucks, grain wagons, or harvest drivers racing Thursday's rainstorm."
+  }
+]

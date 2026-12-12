@@ -1,0 +1,82 @@
+[
+  {
+    "triplet_id": "t125",
+    "fallacy_type": "Appeal to Nature",
+    "domain": "veterinary_medicine",
+    "argument": "The boarding stable should switch to the natural kaolin clay wrap instead of the synthetic cooling gel for post-workout leg care, since a natural mineral paste is gentler for routine equine recovery.",
+    "supporting_context": "Stable managers updated the barn's supply manifest on Monday afternoon while the farrier worked in the south aisle. Two-season equine clinic records across forty horses showed sterile kaolin clay reduced tendon swelling faster with zero skin reactions, whereas alcohol solvents in the synthetic gel blistered wrapped legs during humid weather. Feed deliveries arrive at the east gate every Thursday morning.",
+    "undermining_context": "Stable managers updated the barn's supply manifest on Monday afternoon while the farrier worked in the south aisle. Veterinary logs from the same barn showed unrefined kaolin clay trapped bacteria against minor scrapes and caused dermatitis in nine horses while drying out in twenty minutes, whereas the synthetic hydrogel wrap held steady cooling for four hours with zero irritation. Feed deliveries arrive at the east gate every Thursday morning."
+  },
+  {
+    "triplet_id": "t126",
+    "fallacy_type": "Appeal to Nature",
+    "domain": "manufacturing",
+    "argument": "Daniel: Maintenance is picking a finish for the elementary school's solid-maple dining tables over summer break.\nMarta: We should specify the unrefined plant-oil sealer instead of the synthetic polyurethane coat, because a natural plant finish is the safer choice where children eat.",
+    "supporting_context": "The district's facilities director requested finish samples from two regional mills in mid-May, filing the quotes alongside cafeteria chair repair invoices. Refinishing work is scheduled to begin two days after the final June school bell. Independent lab testing showed the unrefined cold-pressed plant-oil sealer emits no volatile organic fumes and passed food-contact sanitation tests, whereas the competing solvent polyurethane batch releases isocyanate vapors requiring mechanical ventilation the older building lacks.",
+    "undermining_context": "The district's facilities director requested finish samples from two regional mills in mid-May, filing the quotes alongside cafeteria chair repair invoices. Refinishing work is scheduled to begin two days after the final June school bell. Independent lab testing showed the unrefined tree-nut oil leaves porous wood grain harboring bacteria and triggers contact allergies, whereas the waterborne polyurethane seals pores fully and meets food-contact low-emission standards overnight."
+  },
+  {
+    "triplet_id": "t127",
+    "fallacy_type": "Appeal to Nature",
+    "domain": "architecture",
+    "argument": "The new community library should reject the windowless sealed HVAC plan in favor of operable natural ventilation, because keeping readers inside mechanically conditioned artificial air is worse for occupant health.",
+    "supporting_context": "Building-science simulations run ahead of March's schematic review showed the proposed sealed HVAC design undersized fresh-air exchange below ASHRAE targets, elevating indoor carbon-dioxide fatigue. Meanwhile, the library's clean coastal wind corridor lets operable clerestory vents maintain low particulate levels and steady humidity throughout the year.",
+    "undermining_context": "Air-quality monitoring run ahead of March's schematic review showed the library site sits beside a diesel freight highway whose outdoor soot and seasonal pollen exceed respiratory safety thresholds. Meanwhile, the sealed HVAC design integrates hospital-grade HEPA filtration and heat-recovery fresh-air exchange delivering far cleaner indoor air than open windows."
+  },
+  {
+    "triplet_id": "t128",
+    "fallacy_type": "Appeal to Nature",
+    "domain": "fisheries",
+    "argument": "Coastal managers should block plans to sink artificial concrete reef balls onto the bay floor, since unnatural man-made structures disrupt marine habitats rather than restoring them.",
+    "supporting_context": "Benthic surveys submitted at July's shoreline workshop found the bay floor consists of shifting fine sand where concrete reef domes trap anaerobic silt, smother native clam beds, and leach alkaline lime repelling juvenile flatfish. Leaving natural tidal currents unobstructed allowed nearby cobble shoals to regenerate native seagrass within three seasons. Harbor clerks updated mooring permit lists afterward.",
+    "undermining_context": "Benthic surveys submitted at July's shoreline workshop confirmed decades of historic gravel dredging left the bay floor a flat barren sand plain incapable of natural rocky recovery for centuries. PH-neutral marine-grade reef domes placed in neighboring coves rapidly colonized with native oysters, sheltered juvenile rockfish, and damped storm waves without altering surrounding sediment chemistry. Harbor clerks updated mooring permit lists afterward."
+  },
+  {
+    "triplet_id": "t129",
+    "fallacy_type": "Appeal to Nature",
+    "domain": "agriculture",
+    "argument": "Kendra: Are you bringing in orchard-bee boxes or applying the synthetic flowering hormone spray this April?\nSander: I'd rather rely on natural insect pollination from wildflower margins than synthetic fruit-set sprays, because letting natural pollination work is healthier for the crop.",
+    "supporting_context": "County agronomy trials across twenty orchards ahead of April's grower meeting showed native mason bees supported by wildflower borders achieved ninety-four percent symmetrical fruit set with stronger seed counts and longer cold storage, while the synthetic hormone spray triggered misshapen apples and premature June drop during cool springs. Packing-house shift schedules were posted Thursday morning.",
+    "undermining_context": "County agronomy trials ahead of April's grower meeting showed recurring late-April frosts drop bee foraging below twenty percent in this high-elevation basin, leaving unsprayed blocks with seventy-percent crop loss, while the low-dose plant-hormone spray mirrors the tree's own signaling compounds, leaves no harvest residue, and secures full yield safely. Packing-house shift schedules were posted Thursday morning."
+  },
+  {
+    "triplet_id": "t130",
+    "fallacy_type": "Appeal to Nature",
+    "domain": "food_science",
+    "argument": "The hospital kitchen should reject ultra-filtered lactose-free dairy substitutes for pediatric wards, since heavily processed artificial milk formulations are less suitable for growing children than whole unprocessed milk.",
+    "supporting_context": "Pediatric nutrition audits completed during October's menu review found the proposed commercial dairy substitute relied on refined starch thickeners and low-bioavailability mineral salts that cut calcium absorption thirty percent in ward balance studies. The pediatric clinic serves children already screened for lactose tolerance, where pasteurized whole milk met every caloric and micronutrient target without digestive distress. Kitchen managers ordered stainless pitchers Monday. Clinical dietitians backed keeping whole milk on the tray line.",
+    "undermining_context": "Pediatric nutrition audits completed during October's menu review documented that forty-five percent of admitted children suffer post-illness lactose intolerance, experiencing cramping and nutrient loss from standard whole milk. The ultra-filtered milk uses gentle enzymatic filtration to split lactose while concentrating natural dairy protein and bioavailable calcium without artificial sweeteners or fillers. Kitchen managers ordered stainless pitchers Monday. Clinical dietitians verified matching bone-mineral outcomes across both options."
+  },
+  {
+    "triplet_id": "t131",
+    "fallacy_type": "Appeal to Nature",
+    "domain": "sports_analytics",
+    "argument": "The school district should reject plans to install artificial synthetic turf across the municipal soccer complex, because playing competitive matches on an unnatural plastic surface is harder on athletes' bodies.",
+    "supporting_context": "Orthopedic injury logs compiled across sixteen regional high schools ahead of May's athletic board vote documented thirty-two percent higher non-contact knee ligament tears on crumb-rubber synthetic turf. Trainers also logged recurring summer heat-exhaustion episodes on plastic pitches compared with the district's drained sandy-loam grass fields.",
+    "undermining_context": "Orthopedic injury logs compiled across sixteen regional high schools ahead of May's athletic board vote showed the district's shaded clay grass fields turn into rutted mud pits causing twice as many ankle sprains. Modern shock-padded synthetic turf using cooled organic cork infill maintained even footing through heavy autumn rain."
+  },
+  {
+    "triplet_id": "t132",
+    "fallacy_type": "Appeal to Nature",
+    "domain": "forestry",
+    "argument": "After last autumn's ridge fire, foresters should rely on natural seed regeneration instead of planting nursery-bred hybrid seedlings, because natural woodland recovery builds a more resilient forest.",
+    "supporting_context": "Post-fire soil surveys completed before March's watershed briefing confirmed intact native serotinous pine cones and diverse root-sprout banks across eighty-five percent of the burn scar, matching local frost timing and drought stress far better than uniform nursery hybrids that suffered heavy winter dieback in neighboring plots. Trail crews cleared culvert grates along Access Road 4 that week.",
+    "undermining_context": "Post-fire soil surveys completed before March's watershed briefing showed severe crown-fire heat sterilized the topsoil and destroyed native seed banks across ninety percent of the steep burn scar, leaving bare slopes prone to invasive cheatgrass and mudslides unless stabilized promptly with drought-adapted nursery seedlings bred from local genetic stock. Trail crews cleared culvert grates along Access Road 4 that week."
+  },
+  {
+    "triplet_id": "t133",
+    "fallacy_type": "Appeal to Nature",
+    "domain": "hospitality",
+    "argument": "Jules: The resort bakery is choosing between wild-fermented sourdough starters and commercial dough conditioners for the breakfast menu.\nCamille: We should bake strictly with natural wild starters instead of synthetic dough conditioners, because natural fermentation produces bread that is gentler for guests to digest.",
+    "supporting_context": "Nutritional assays run by the resort's consulting food lab ahead of September's menu launch showed forty-eight-hour wild fermentation broke down fermentable fructans and phytic acid by seventy percent, yielding soft crumb without additives. Guest panels with mild wheat sensitivity reported noticeably lower bloating on the naturally fermented loaves, while the chemical conditioner left bitter aftertastes. Waitstaff received pressed aprons Tuesday. Head bakers already maintain temperature-controlled starter chambers on site.",
+    "undermining_context": "Kitchen trials run by the resort's consulting food lab ahead of September's menu launch showed seaside humidity swings cause wild starters to develop erratic acidity and dense under-risen crumb that fails consistency checks. The commercial ascorbic-acid conditioner uses plain vitamin C and baker's yeast matching sourdough digestibility while guaranteeing uniform loaves for breakfast service. Waitstaff received pressed aprons Tuesday. Guest panels scored the conditioned loaves higher in blind texture tastings."
+  },
+  {
+    "triplet_id": "t134",
+    "fallacy_type": "Appeal to Nature",
+    "domain": "urban_planning",
+    "argument": "City planners should replace the proposed concrete stormwater culvert with a restored natural wetland swale, since working with a natural landscape handles flood runoff better than engineered gray infrastructure.",
+    "supporting_context": "Hydrological modeling filed ahead of November's council workshop confirmed the wide alluvial floodplain holds deep permeable soils where a restored cattail swale absorbs a hundred-year storm surge. The wetland design also filters heavy-metal road runoff and costs forty percent less to maintain over thirty years than a buried concrete pipe.",
+    "undermining_context": "Hydrological modeling filed ahead of November's council workshop showed the narrow historic avenue sits atop shallow impermeable bedrock flanked closely by commercial basements. Because the corridor lacks width for natural water retention, a wetland swale overflows in ten-year storms onto twenty storefronts that a concrete culvert drains safely."
+  }
+]

@@ -140,6 +140,23 @@ def compute_confusion_matrix(
     return matrix
 
 
+def compute_per_scheme_fpr(items: list[dict], predictions: list[dict]) -> dict[str, float]:
+    """Compute False Positive Rate broken down by matched_fallacy_class (e.g., Scheme Foils)."""
+    pred_by_id = {p["instance_id"]: p for p in predictions}
+    grouped: dict[str, list[dict]] = {}
+    for it in items:
+        cls = it.get("matched_fallacy_class")
+        if cls and to_coarse_label(it["true_label"]) == "Valid" and it["id"] in pred_by_id:
+            grouped.setdefault(cls, []).append(it)
+    return {
+        cls: round(
+            sum(1 for it in group if is_fallacy_label(pred_by_id[it["id"]]["predicted_label"])) / len(group),
+            4,
+        )
+        for cls, group in sorted(grouped.items())
+    }
+
+
 def evaluate_predictions(
     items: list[dict],
     predictions: list[dict],
@@ -151,7 +168,7 @@ def evaluate_predictions(
     f1_stats = compute_macro_f1(items, predictions, target_classes=target_classes, condition=f1_cond)
     overall_f1 = compute_macro_f1(items, predictions, target_classes=target_classes, condition=None)
 
-    return {
+    summary: dict = {
         "fpr_bare": round(compute_fpr(items, predictions, condition="bare"), 4),
         "fpr_supporting": round(compute_fpr(items, predictions, condition="supporting"), 4),
         "fpr_all_valid": round(compute_fpr(items, predictions, condition=None), 4),
@@ -162,3 +179,6 @@ def evaluate_predictions(
         "per_class_f1": {k: round(v, 4) for k, v in f1_stats["per_class_f1"].items()},
         "confusion_matrix": compute_confusion_matrix(items, predictions, list(target_classes) + ["Valid"]),
     }
+    if any(it.get("matched_fallacy_class") for it in items):
+        summary["per_scheme_fpr"] = compute_per_scheme_fpr(items, predictions)
+    return summary

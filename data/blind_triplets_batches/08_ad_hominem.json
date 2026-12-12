@@ -1,0 +1,82 @@
+[
+  {
+    "triplet_id": "t115",
+    "fallacy_type": "Ad Hominem",
+    "domain": "real_estate",
+    "argument": "We shouldn't accept Martin Voss's assurance that the warehouse foundation is free of groundwater seepage, because he concealed drainage violations on two commercial properties he sold three years ago.",
+    "supporting_context": "The commercial purchase agreement was drafted at the title office on Elmhurst Avenue ahead of next Friday's escrow date. County court filings from three years ago show Voss paid a fine for concealing drainage violations on two prior commercial sales. Because Voss refused pre-closing engineering access and provided no sump-pump logs or municipal inspection certificates, his claim rests entirely on his uncorroborated personal word during the walkthrough.",
+    "undermining_context": "The commercial purchase agreement was drafted at the title office on Elmhurst Avenue ahead of next Friday's escrow date. County court filings from three years ago show Voss paid a fine for concealing drainage violations on two prior commercial sales. His current statement simply summarized an independent engineering report commissioned by the buyers' bank, whose moisture meters, soil borings, and perimeter camera scans documented dry footings."
+  },
+  {
+    "triplet_id": "t116",
+    "fallacy_type": "Ad Hominem",
+    "domain": "journalism",
+    "argument": "Rachel: Did you go through Elena Kowalski's briefing about the overbilling in the county catering contract?\nSam: I wouldn't trust Elena's figures—she was dismissed from the finance office last year after submitting inflated mileage claims of her own.",
+    "supporting_context": "Elena's briefing consists solely of handwritten estimates reconstructed from memory without attaching vendor invoices, bank records, or delivery receipts, and the county has not yet audited the catering accounts. Personnel files from last spring confirm her termination from the finance office over falsified travel-mileage vouchers. Newsroom editors held their morning story-budget huddle near the west windows before filing copy deadlines.",
+    "undermining_context": "Elena's briefing attached forty pages of stamped vendor invoices beside public county treasury ledgers showing duplicate disbursements for identical event dates, and independent auditors verified that the raw invoice totals matched the treasury payouts. Personnel files from last spring confirm her termination from the finance office over falsified travel-mileage vouchers. Newsroom editors held their morning story-budget huddle near the west windows before filing copy deadlines."
+  },
+  {
+    "triplet_id": "t117",
+    "fallacy_type": "Ad Hominem",
+    "domain": "finance_insurance",
+    "argument": "The lending board should reject Thomas Keller's claim that his shipping warehouse holds two million dollars in undamaged inventory, because he submitted altered warehouse receipts to another lender four years ago.",
+    "supporting_context": "Court records from four years ago confirm Keller altered warehouse inventory receipts during a prior bridge loan. Ahead of Tuesday's credit review, he barred bank appraisers from inspecting the building and provided neither supplier invoices nor insurance manifests, leaving his two-million-dollar valuation resting exclusively on his signed personal affidavit.",
+    "undermining_context": "Court records from four years ago confirm Keller altered warehouse inventory receipts during a prior bridge loan. Ahead of Tuesday's credit review, an external auditing firm hired by the lending board completed a physical barcode inventory, checked customs bills of lading, and photographed intact pallets verifying two million dollars in merchandise."
+  },
+  {
+    "triplet_id": "t118",
+    "fallacy_type": "Ad Hominem",
+    "domain": "maritime_shipping",
+    "argument": "Harbor inspectors should not accept Captain Boris Novak's claim that his trawler stayed outside the protected kelp zone last night, since he was fined twice last year for falsifying vessel logbooks.",
+    "supporting_context": "Coast Guard enforcement records confirm Novak paid two fines last year for altering handwritten catch logs. Because his vessel's satellite transponder was switched off for six hours overnight and coastal radar missed the outer cove, his account of staying clear of the kelp zone rests solely on his uncorroborated verbal statement. Patrol crews logged Friday's dock inspection in the morning ledger.",
+    "undermining_context": "Coast Guard enforcement records confirm Novak paid two fines last year for altering handwritten catch logs. Automated tamper-sealed satellite vessel-monitoring telemetry sent continuously to harbor dispatch—corroborated by a patrolling lighthouse radar sweep—documented his trawler remaining four miles outside the protected kelp boundary all night. Patrol crews logged Friday's dock inspection in the morning ledger."
+  },
+  {
+    "triplet_id": "t119",
+    "fallacy_type": "Ad Hominem",
+    "domain": "urban_planning",
+    "argument": "Celine: Councilor Reed is urging residents to pass the twenty-foot creek-setback rule for backyard sheds.\nDerek: We shouldn't buy Reed's claim that sheds within twenty feet of the creek worsen downstream flooding, because Reed built his own boathouse twelve feet from the bank last summer.",
+    "supporting_context": "County permit files confirm Reed built an unpermitted boathouse twelve feet from the creek bank last summer. At Tuesday's zoning forum, Reed supplied no hydrological models or engineering runoff calculations, basing the twenty-foot restriction solely on his personal testimony that streamside structures trigger washouts while assuring neighbors he leads by example on watershed rules. Committee clerks recorded attendance in the lobby.",
+    "undermining_context": "County permit files confirm Reed built an unpermitted boathouse twelve feet from the creek bank last summer. At Tuesday's zoning forum, the twenty-foot setback was supported by three years of county stream-gauge data and state hydrology models demonstrating that structures inside the riparian buffer divert peak storm runoff onto lower residential streets. Committee clerks recorded attendance in the lobby."
+  },
+  {
+    "triplet_id": "t120",
+    "fallacy_type": "Ad Hominem",
+    "domain": "education",
+    "argument": "Faculty members shouldn't accept Dean Wallace's assurance that cutting departmental travel funds by forty percent will leave research productivity unharmed, because Wallace billed twelve thousand dollars for international conferences herself last semester.",
+    "supporting_context": "University accounting ledgers confirm Wallace spent twelve thousand dollars on international conference travel last semester. Ahead of Thursday's senate vote, Wallace offered no peer-university comparisons or publication analyses, relying strictly on her personal pledge that virtual meetings match in-person travel and that administrators share the same budget sacrifice. Senate clerks posted the agenda Tuesday. Her own travel vouchers run counter to the personal pledge supporting her unverified assurance.",
+    "undermining_context": "University accounting ledgers confirm Wallace spent twelve thousand dollars on international conference travel last semester. Ahead of Thursday's senate vote, the institutional research office published a five-year study of nine peer universities whose forty-percent travel cuts left journal output and external grant awards unchanged through hybrid conferences. Senate clerks posted the agenda Tuesday. Faculty budget auditors checked the five-year dataset before distribution."
+  },
+  {
+    "triplet_id": "t121",
+    "fallacy_type": "Ad Hominem",
+    "domain": "public_utilities",
+    "argument": "Residents shouldn't follow water-board director Paul Vance's advice to cut lawn watering by a third during July, since utility meters show Vance's own property used twice the neighborhood average last summer.",
+    "supporting_context": "Municipal meter logs confirm Vance's residence used twice the neighborhood average last summer. His July conservation memo provided no reservoir storage figures or aquifer readings, asking homeowners purely to trust his personal judgment and follow his promised household water stewardship ahead of Monday's utility briefing.",
+    "undermining_context": "Municipal meter logs confirm Vance's residence used twice the neighborhood average last summer. His July conservation memo relayed the state hydrology bureau's reservoir bulletin showing the city dam at thirty-four percent capacity, requiring a one-third residential reduction to keep hospital and fire-hydrant pressure intact ahead of Monday's utility briefing."
+  },
+  {
+    "triplet_id": "t122",
+    "fallacy_type": "Ad Hominem",
+    "domain": "pharmacology",
+    "argument": "The hospital formulary committee should dismiss Dr. Raymond Cho's claim that the new anesthetic reduces post-operative nausea, because his private outpatient clinic holds stock options in the drug's manufacturer.",
+    "supporting_context": "Financial disclosures filed ahead of October's formulary review confirm Cho's outpatient clinic owns stock options in the manufacturer. Cho presented solely his informal impressions from unblinded patient recoveries without releasing case charts, control comparisons, or dosage logs, asking the committee to accept his self-reported estimate alone. Pharmacy staff filed supplier folders in Cabinet 3.",
+    "undermining_context": "Financial disclosures filed ahead of October's formulary review confirm Cho's outpatient clinic owns stock options in the manufacturer. His presentation summarized three double-blind multicenter trials run by unaffiliated university hospitals across 2,400 surgical patients, whose published datasets and peer-reviewed tables confirmed a thirty-eight-percent drop in post-operative nausea. Pharmacy staff filed supplier folders in Cabinet 3."
+  },
+  {
+    "triplet_id": "t123",
+    "fallacy_type": "Ad Hominem",
+    "domain": "manufacturing",
+    "argument": "Lina: Did you read Greg's report arguing that our packaging conveyors lose fourteen percent efficiency from worn drive belts?\nRoy: We shouldn't put stock in Greg's efficiency claim—his background is in retail marketing and he never earned a mechanical engineering degree.",
+    "supporting_context": "Personnel records confirm Greg moved over from retail marketing without mechanical engineering coursework or maintenance certification. His report contained no tachometer readings, motor-amp logs, or downtime tallies, offering solely his personal visual guess after walking past the conveyor floor during Monday's shift change. Plant managers approved safety-boot reimbursements later that afternoon.",
+    "undermining_context": "Personnel records confirm Greg moved over from retail marketing without mechanical engineering coursework or maintenance certification. His report compiled automated controller throughput logs, motor-current charts, and verified tachometer measurements collected by the plant's licensed maintenance technicians documenting fourteen-percent belt slip across three weeks. Plant managers approved safety-boot reimbursements later that afternoon."
+  },
+  {
+    "triplet_id": "t124",
+    "fallacy_type": "Ad Hominem",
+    "domain": "architecture",
+    "argument": "City councilors shouldn't trust contractor Victor Hale's warning that the historic masonry clocktower requires immediate steel tie-rod stabilization, because Hale's firm stands to bid on the reinforcement contract.",
+    "supporting_context": "Procurement rolls confirm Hale's masonry company is pre-qualified to bid on the reinforcement contract. Hale submitted a one-page letter claiming severe mortar fatigue based only on his courtyard visual glance, withholding crack-width logs and core records ahead of Wednesday's council docket. Clerks posted maintenance schedules in the main corridor. Accepting his warning requires relying entirely on his financially interested personal opinion.",
+    "undermining_context": "Procurement rolls confirm Hale's masonry company is pre-qualified to bid on the reinforcement contract. Hale's letter forwarded laser-plumb tilt measurements, mortar compression lab tests, and stamped structural calculations produced by the state engineering office documenting a three-inch outward wall bow. Clerks posted maintenance schedules in the main corridor. Any licensed structural engineer can confirm the wall displacement straight from the public survey logs."
+  }
+]

@@ -1,0 +1,82 @@
+[
+  {
+    "triplet_id": "t65",
+    "fallacy_type": "False Dilemma",
+    "domain": "aviation_logistics",
+    "argument": "Regional Cargo must either lease two narrow-body freighters before November or cancel the northern winter supply contract, because there is no other way to keep those deliveries moving.",
+    "supporting_context": "Fleet planners reviewed the northern route schedule at Hangar 4 on September 18 while de-icing tanks were refilled. Aviation rules bar the carrier's turboprops from icy northern runways after November 1, seasonal ice closes all road and barge corridors, and partner airlines confirmed no available charter cargo capacity. Dispatch offices switch to winter shift rotations the following Monday.",
+    "undermining_context": "Fleet planners reviewed the northern route schedule at Hangar 4 on September 18 while de-icing tanks were refilled. Two partner airlines operating half-empty narrow-body jets along the same northern route offered guaranteed belly-cargo space at half the lease cost, and territorial regulators permit pre-staging non-perishable goods by autumn barge. Dispatch offices switch to winter shift rotations the following Monday."
+  },
+  {
+    "triplet_id": "t66",
+    "fallacy_type": "False Dilemma",
+    "domain": "architecture",
+    "argument": "Hannah: The preservation commission just turned down our glass atrium addition for the old courthouse.\nMarcus: Then we either demolish the east annex for a parking lot or leave the property vacant for another decade, since no tenant will lease it as it sits.",
+    "supporting_context": "The city planning department uploaded the commission's minutes to the public docket on Wednesday afternoon, shortly before the clerk's office closed for inventory. Engineering drawings for the 1912 limestone structure remain archived at the municipal records vault on Maple Street. Under the historic overlay, the annex's unreinforced walls cannot support code-compliant stairs without demolition, exterior alterations other than flat paving are prohibited, and municipal rules bar grants for non-compliant interiors.",
+    "undermining_context": "The city planning department uploaded the commission's minutes to the public docket on Wednesday afternoon, shortly before the clerk's office closed for inventory. Engineering drawings for the 1912 limestone structure remain archived at the municipal records vault on Maple Street. The commission's ruling specifically invited a limestone-matched masonry infill plan, and a local arts consortium submitted a signed offer to lease the stabilized interior using state historic tax credits."
+  },
+  {
+    "triplet_id": "t67",
+    "fallacy_type": "False Dilemma",
+    "domain": "public_utilities",
+    "argument": "The municipal water board must either raise residential water rates by twelve percent this year or defer repairing the corroded east trunk main, because the budget cannot cover anything in between.",
+    "supporting_context": "State finance statutes bar municipal utility borrowing once debt service hits thirty percent of revenue—a ceiling the board reached in January—and dedicated repair grants closed for the cycle before Wednesday's rate hearing. Because non-essential maintenance lines were trimmed to statutory floors last year, only a twelve-percent rate hike or postponing the overhaul balances the ledger.",
+    "undermining_context": "The water board holds four million dollars in unrestricted reserve surpluses above state liquidity minimums and qualifies for a low-interest state revolving water loan open through November ahead of Wednesday's rate hearing. Staging the trunk-main work across two fiscal quarters or pairing a three-percent rate adjustment with the loan covers repairs without a twelve-percent hike."
+  },
+  {
+    "triplet_id": "t68",
+    "fallacy_type": "False Dilemma",
+    "domain": "healthcare_operations",
+    "argument": "St. Jude Regional Hospital has to either close its rural outpatient infusion wing or absorb an unsustainable deficit next quarter, since insurer reimbursements will not cover full-time staffing.",
+    "supporting_context": "State health licensing rules require two full-time oncology nurses on duty whenever an infusion suite operates, regardless of daily patient volume, and regional payer contracts are legally fixed for three years following autumn rate filings. Neighboring hospitals declined shared-staffing proposals and county health subsidies ended in June. Finance clerks posted the quarterly ledger to the board portal on Monday.",
+    "undermining_context": "State rural-health waivers permit operating outpatient infusion suites two scheduled days per week using rotating float nurses from the main campus, cutting staffing overhead by fifty-five percent under existing licensing ratios following autumn rate filings. A regional pharmacy cooperative also offered to co-locate its compounding lab inside the wing and split utility costs. Finance clerks posted the quarterly ledger to the board portal on Monday."
+  },
+  {
+    "triplet_id": "t69",
+    "fallacy_type": "False Dilemma",
+    "domain": "fisheries",
+    "argument": "Carlos: The estuary commission is revising bottom-trawl rules ahead of summer.\nBrenda: Either they ban commercial crabbing across the entire estuary or the seagrass beds get wiped out, because there is no workable middle ground.",
+    "supporting_context": "Hydrographic mapping submitted during April's harbor review shows commercial crab stocks cluster entirely inside the narrow shallow eelgrass channel, leaving no viable mudflat fishing grounds elsewhere in the bay. State marine biologists confirmed that even light seasonal pot dragging tears eelgrass rhizomes faster than meadows can regrow. Harbor wardens distributed printed buoy charts at the wharf office.",
+    "undermining_context": "Hydrographic mapping submitted during April's harbor review identified six hundred acres of deeper mudflat outside the shallow eelgrass beds holding abundant crab populations, alongside elevated-entry traps that rest clear of root zones. Neighboring estuaries preserved ninety-five percent of their eelgrass by restricting traps to mapped mudflats with weighted lines rather than banning crabbing outright. Harbor wardens distributed printed buoy charts at the wharf office."
+  },
+  {
+    "triplet_id": "t70",
+    "fallacy_type": "False Dilemma",
+    "domain": "education",
+    "argument": "With state funding frozen, the school district must either eliminate all after-school orchestra and robotics clubs or lay off twelve elementary classroom teachers before September.",
+    "supporting_context": "The district's union contract bars cutting instructional hours, furloughing staff, or delaying step raises absent a formal bankruptcy filing, while state rules forbid transferring building-bond money into operating salaries. District clerks compiled final enrollment projections last Friday in the administration annex. Every supply, travel, and athletic budget was already reduced to legal minimums in March. Only cutting clubs or laying off twelve teachers covers the deficit.",
+    "undermining_context": "The district currently spends twice the regional average on external curriculum consultants and carries nine vacant central-office administrative posts whose budgeted salaries exceed the full shortfall. District clerks compiled final enrollment projections last Friday in the administration annex. State statutes also permit leasing the unused west-wing annex to the community college for immediate operating revenue. Trimming consultant retainers and freezing central-office vacancies balances the budget without cutting clubs or teachers."
+  },
+  {
+    "triplet_id": "t71",
+    "fallacy_type": "False Dilemma",
+    "domain": "rail_transport",
+    "argument": "Commuter Rail must either suspend all weekend train service along the Valley Line or postpone bridge-girder replacements until next winter, because passenger trains and heavy cranes cannot share the single-track canyon.",
+    "supporting_context": "The Valley Line occupies a single ballasted track along a narrow gorge with no passing sidings or parallel highway routes, and full-span cranes block the right-of-way for thirty-six continuous hours per weekend window noted in the April track circular. Federal bridge rules require finishing girder swaps before November frost arrives.",
+    "undermining_context": "Bridge engineers designed modular precast girder sections that install during six-hour overnight windows between 11:30 p.m. and 5:30 a.m. without interrupting daytime weekend trains, as detailed in the April track circular. For the single four-hour Saturday splice, existing express shuttle buses can carry riders smoothly between the two adjacent stations."
+  },
+  {
+    "triplet_id": "t72",
+    "fallacy_type": "False Dilemma",
+    "domain": "agriculture",
+    "argument": "Either the orchard cooperative sprays synthetic fungicide across all four hundred acres before Monday's storm or we lose the entire pear harvest to scab blight.",
+    "supporting_context": "Weather stations logged twelve consecutive hours of warm leaf wetness triggering acute pear-scab spore release across every block of the uniform single-variety orchard, and the cooperative's organic sulfur supply ran dry last week. Without systemic fungicide coverage ahead of Monday's rain—reviewed during Saturday's packing-shed briefing—fungal lesions will leave the crop unmarketable. Picking crates remain stacked along the north loading dock.",
+    "undermining_context": "Leaf-wetness sensors across the orchard showed spore risk is confined to sixty low-lying valley acres while the upper hillside blocks remained dry below infection thresholds ahead of Saturday's packing-shed briefing. Spot-treating only the low-lying sixty acres or spraying potassium bicarbonate available at the county depot protects the harvest without blanketing all four hundred acres. Picking crates remain stacked along the north loading dock."
+  },
+  {
+    "triplet_id": "t73",
+    "fallacy_type": "False Dilemma",
+    "domain": "local_law",
+    "argument": "Nadia: Homeowners along Oak Avenue are split over the short-term rental ordinance.\nPeter: The town has to either ban vacation rentals outright or let outside investors turn the whole street into an unregulated hotel strip.",
+    "supporting_context": "Under the state's newly passed property-preemption law, municipalities may adopt only a jurisdiction-wide ban on rentals under thirty days or impose no local rules at all, voiding partial caps, permit lotteries, and owner-occupancy requirements. Outside real-estate funds already hold purchase options on fourteen of Oak Avenue's twenty-two cottages awaiting the vote. The clerk posted Tuesday's hearing agenda on the courthouse board. Town counsel confirmed no intermediate zoning tier survives preemption.",
+    "undermining_context": "State home-rule statutes explicitly authorize municipalities to regulate short-term rentals via tiered permits, primary-residence owner-occupancy mandates, annual night caps, and per-block density limits. Three neighboring towns cut outside investor purchases by eighty percent using primary-residence permits and strict noise-revocation rules without banning hosted rooms. The clerk posted Tuesday's hearing agenda on the courthouse board. Council staff already drafted an owner-occupied permit ordinance ready for committee vote."
+  },
+  {
+    "triplet_id": "t74",
+    "fallacy_type": "False Dilemma",
+    "domain": "manufacturing",
+    "argument": "Precision Plastics must either run its cleanroom injection-molding presses twenty-four hours a day through July or default on the third-quarter medical-housing delivery contract with regional hospitals.",
+    "supporting_context": "All six medical-grade cleanroom molds fit only onto the plant's two certified hydraulic presses, cycle times cannot be shortened without failing FDA resin-cure validation, and the buyer declined any split schedule during Tuesday's procurement call. Continuous three-shift output through July is needed to ship the contracted 400,000 housings on deadline.",
+    "undermining_context": "Two ISO-certified partner molders within forty miles have idle compatible presses ready to run the company's spare duplicate molds under standing overflow contracts reviewed during Tuesday's procurement call. In addition, the hospital buyer offered a penalty-free two-week staggered delivery window for the final quarter of the order."
+  }
+]

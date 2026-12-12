@@ -1,0 +1,82 @@
+[
+  {
+    "triplet_id": "t75",
+    "fallacy_type": "Hasty Generalization",
+    "domain": "forestry",
+    "argument": "Every hemlock stand our forestry crew inspected across the ridge showed active bark-beetle galleries beneath the outer bark, so the entire Cedar Creek watershed is already facing a widespread infestation.",
+    "supporting_context": "Field entomologists sampled 140 randomly selected half-acre hemlock plots stratified across every elevation band, slope aspect, and drainage basin in the 18,000-acre Cedar Creek watershed, recording active beetle galleries in all 140 stands above the regional outbreak threshold. The crew logged GPS coordinates using ruggedized tablets issued last spring. Trailhead signage at the east parking overlook is scheduled for repainting next Tuesday.",
+    "undermining_context": "The crew examined only three wind-damaged hemlock stands bordering a single charred timber-staging yard near the ridge entrance, leaving over ninety-nine percent of the 18,000-acre watershed unchecked while aerial infrared surveys mapped healthy canopy across the interior basins. The crew logged GPS coordinates using ruggedized tablets issued last spring. Trailhead signage at the east parking overlook is scheduled for repainting next Tuesday."
+  },
+  {
+    "triplet_id": "t76",
+    "fallacy_type": "Hasty Generalization",
+    "domain": "hospitality",
+    "argument": "Sofia: Do you think we need to drop our linen supplier across all fourteen coastal hotels before summer?\nBen: Yes—the towels and sheets in the deliveries we checked had frayed seams, so their whole production line has lost quality control.",
+    "supporting_context": "Regional purchasing directors held their monthly call from the Harborview conference room while housekeeping carts were inventoried downstairs. Quality auditors inspected 120 randomly pulled linen bundles across nine weekly deliveries originating from all three of the supplier's textile mills across eight hotels, finding loose overlock stitching in every inspected batch. Laundry detergents for the properties are sourced separately under a state contract.",
+    "undermining_context": "Regional purchasing directors held their monthly call from the Harborview conference room while housekeeping carts were inventoried downstairs. The speaker examined only two discounted clearance deliveries stacked on a storm-soaked poolside dock at one hotel, and receiving logs across the other thirteen properties recorded 340 routine shipments with under one percent seam defects. Laundry detergents for the properties are sourced separately under a state contract."
+  },
+  {
+    "triplet_id": "t77",
+    "fallacy_type": "Hasty Generalization",
+    "domain": "postal_services",
+    "argument": "Every express parcel our audit team tracked out of the north sorting hub arrived at least one day late, so the entire north hub is failing its overnight service guarantee.",
+    "supporting_context": "Logistics auditors dispatched 250 randomized test parcels across all twelve zip-code lanes, four daily conveyor shifts, and both weekday and weekend runs leaving the north hub during October's scheduled service audit. Every tracked parcel missed its overnight delivery scan due to recurring optical-sorter jams across the primary belt.",
+    "undermining_context": "The audit team tracked only four oversized fragile crates shipped during a single Friday blizzard that closed the regional interstate outside the north hub during October's scheduled service audit. Automated barcode scans across 180,000 standard October parcels from the same hub logged ninety-eight percent on-time overnight delivery."
+  },
+  {
+    "triplet_id": "t78",
+    "fallacy_type": "Hasty Generalization",
+    "domain": "veterinary_medicine",
+    "argument": "All the dairy heifers we screened from the valley herd tested positive for selenium deficiency, meaning the county's pasture forage lacks adequate mineral content this season.",
+    "supporting_context": "Extension veterinarians drew blood samples from 160 randomly selected heifers stratified across eighteen farms covering the county's river-bottom, upland, and hillside grazing zones during May's annual herd check. Every screened animal registered serum selenium below clinical norms, matching wet-spring soil leaching across those pastures. County clerks updated vaccination ear-tag registries afterward.",
+    "undermining_context": "The veterinarians screened only five newly purchased calves quarantined in a single rented feedlot eating dry hay trucked from out of state prior to May's annual herd check. Routine bulk-tank mineral panels gathered across seventeen local grazing dairies documented normal selenium levels throughout valley pastures. County clerks updated vaccination ear-tag registries afterward."
+  },
+  {
+    "triplet_id": "t79",
+    "fallacy_type": "Hasty Generalization",
+    "domain": "consumer_hardware",
+    "argument": "Felix: Should our regional electronics chain cancel its winter restock order for Apex ceramic space heaters?\nDiane: Yes—the Apex heaters our technicians tested all developed cracked thermal switches after normal heating cycles, so the model has a widespread defect.",
+    "supporting_context": "Quality engineers pulled ninety factory-sealed Apex heaters randomly across six production lots stored in three regional warehouses ahead of Monday's purchasing meeting. Every tested unit developed hairline cracks in its thermal cutoff switch within forty standard heating cycles, showing an identical solder-joint fracture under magnification. Buyers reviewed pallet shipping rates at the same table.",
+    "undermining_context": "Technicians tested only three open-box customer returns salvaged from a damaged delivery trailer whose pallets had been dropped off a hydraulic lift ahead of Monday's purchasing meeting. Warranty logs across 14,000 retail units sold over two winters showed a thermal-switch failure rate below half of one percent. Buyers reviewed pallet shipping rates at the same table."
+  },
+  {
+    "triplet_id": "t80",
+    "fallacy_type": "Hasty Generalization",
+    "domain": "municipal_transit",
+    "argument": "Every electric shuttle bus our fleet inspectors checked on the crosstown line lost battery range rapidly during afternoon runs, so the entire electric fleet is unsuited for our city routes.",
+    "supporting_context": "Fleet engineers tracked twenty-two electric shuttles drawn proportionally across four depots, six route profiles, and three battery-supplier batches over forty-five consecutive spring operating days. Every inspected bus suffered a thirty-five-percent afternoon range drop caused by undersized thermal pumps struggling under hilly grades and air-conditioning demand. Dispatch clerks logged shift rosters in the central garage office. Route supervisors verified driver speeds and charger calibration on each tested vehicle.",
+    "undermining_context": "Inspectors checked only two prototype shuttles parked outdoors with broken battery-cooling fans during a record 104-degree heat wave along the steepest downtown hill route. Telemetry from the remaining forty-six electric buses running across twelve city routes over the same month met full daily range requirements with comfortable charge reserves. Dispatch clerks logged shift rosters in the central garage office. Maintenance tickets showed both faulty fans had been awaiting warranty replacement for weeks."
+  },
+  {
+    "triplet_id": "t81",
+    "fallacy_type": "Hasty Generalization",
+    "domain": "archaeology",
+    "argument": "Every pottery shard our field crew recovered from the upper terrace contained volcanic temper grains, showing that all domestic cookware at the settlement was imported from coastal kilns.",
+    "supporting_context": "Archaeologists excavated thirty-six randomized grid squares across every residential compound, midden pit, and courtyard on the twelve-acre settlement during the July field season. Petrographic thin sections of all 1,400 cataloged domestic cookware shards uniformly displayed coastal volcanic ash temper absent from local valley river clays.",
+    "undermining_context": "The crew gathered only seven surface shards outside a single ceremonial wharf storeroom near the terrace entrance during the July field season, leaving ninety-five percent of the residential site unexcavated. Earlier stratigraphic test pits across domestic kitchen floors yielded hundreds of plain cookware pots fired from local river clay."
+  },
+  {
+    "triplet_id": "t82",
+    "fallacy_type": "Hasty Generalization",
+    "domain": "real_estate",
+    "argument": "Every retail tenant our leasing team interviewed along Harbor Street reported falling foot traffic since spring, so the whole waterfront commercial district is slipping into decline.",
+    "supporting_context": "Commercial analysts conducted structured interviews with fifty-two randomly sampled storefronts spanning dining, apparel, hardware, and services across all eight blocks of Harbor Street, matching point-of-sale door counters against municipal garage entries during August's corridor review. All fifty-two surveyed shops logged fifteen-to-thirty-percent foot-traffic declines compared with previous spring quarters. Merchants also discussed holiday banner lighting for November.",
+    "undermining_context": "The leasing agent spoke casually with just three adjoining specialty gift shops sitting directly behind a four-week sewer-trench barricade on one side block during August's corridor review. Municipal pedestrian sensors and sales-tax filings across the remaining eighty-four Harbor Street businesses documented an eleven-percent increase in spring and summer visitor traffic. Merchants also discussed holiday banner lighting for November."
+  },
+  {
+    "triplet_id": "t83",
+    "fallacy_type": "Hasty Generalization",
+    "domain": "pharmacology",
+    "argument": "Omar: Should the hospital pharmacy switch blood-pressure suppliers after last month's clinic review?\nTalia: The patients in our chart review who took the generic capsules reported persistent dizziness, so that formulation is poorly tolerated across our clinic population.",
+    "supporting_context": "Clinical pharmacists audited a stratified random sample of 320 outpatients switched to the generic capsule across six clinics, matching age, dosage, and co-prescriptions against prior visits during the autumn formulary review. Every reviewed patient documented recurring orthostatic dizziness linked to faster burst-release dissolution found in lab assays. Nurses filed adverse-event packets on Tuesday afternoons. Follow-up calls confirmed strict dosing adherence across the cohort.",
+    "undermining_context": "The chart review included only four elderly patients from one cardiology afternoon clinic who had simultaneously started an over-the-counter decongestant alongside their blood-pressure capsules before the autumn formulary review. Pharmacy registries covering 1,900 other outpatients taking the same generic capsule logged dizziness rates matching the brand-name drug. Nurses filed adverse-event packets on Tuesday afternoons. Dissolution assays on the generic lots met standard release specs."
+  },
+  {
+    "triplet_id": "t84",
+    "fallacy_type": "Hasty Generalization",
+    "domain": "aviation_logistics",
+    "argument": "Every regional turboprop our ground crew serviced on the north apron had corroded flap hinges, so the entire regional fleet needs immediate grounding for structural overhaul.",
+    "supporting_context": "Certified airframe inspectors sampled twenty-eight turboprops spanning all four regional operating bases, varied flight hours, and multiple overhaul cycles during the quarterly fleet audit. Ultrasonic scans uncovered identical intergranular hinge corrosion on every inspected aircraft, traced back to a defective factory primer lot used fleetwide.",
+    "undermining_context": "The ground crew serviced only two leased turboprops that had sat outdoors for five years on a coastal salt-spray island before reaching the north apron during the quarterly audit. Ultrasonic inspections across all thirty-four of the carrier's inland turboprops documented intact hinge assemblies completely free of corrosion."
+  }
+]

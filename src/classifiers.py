@@ -1,7 +1,9 @@
 """Baseline and Verify-Before-Classify (VBC) fallacy classifiers."""
 
 from src.llm_client import LLMClient
+from src.step1_router import PrecomputedStep1Router
 from src.taxonomy import (
+    COCOLOFA_FALLACY_CLASSES,
     FALLACY_CLASSES,
     SCHEME_DESCRIPTIONS,
     SCHEME_QUESTIONS,
@@ -15,44 +17,63 @@ from src.taxonomy import (
 
 def _format_input(item: dict) -> str:
     """Format an argument and its optional context for LLM prompts."""
-    arg = item.get("argument", "").strip()
-    ctx = item.get("context", "").strip()
+    arg = str(item.get("argument") or "").strip()
+    ctx = str(item.get("context") or "").strip()
     ctx_display = ctx if ctx else "[No additional context provided]"
     return f"Argument:\n{arg}\n\nContext:\n{ctx_display}"
 
 
+def _format_argument_only(item: dict) -> str:
+    """Format only the target argument text for context-blind Step 1 scheme routing."""
+    arg = str(item.get("argument") or "").strip()
+    return f"Argument:\n{arg}"
+
+
 def decide_from_verifications(
-    scheme_id: str,
+    instantiated_scheme: str | None,
     verifications: list[dict],
     allow_abstention: bool = True,
-) -> tuple[str, str | None]:
-    """Formal Step 3 decision rule over the Step 2 verification states.
+) -> tuple[str, str | None, str | None]:
+    """Formal Step 3 Waltonian decision rule over the instantiated scheme and its critical questions.
 
-    Returns (predicted_fine_label, violated_question_id).
-    - Any question 'Violated' -> corresponding fallacy class + that question's ID
-    - All questions 'Satisfied' -> 'Valid'
-    - When allow_abstention is True (bare argument with no context): 'Not Enough Context'
-    - When allow_abstention is False (context is provided):
-      * If primary warrant question (q_1) is 'Satisfied' and no question is 'Violated' -> 'Valid'
-      * If primary warrant question (q_1) is not 'Satisfied' ('Not Mentioned') ->
-        corresponding fallacy class + q_1's ID (unwarranted inferential leap)
+    Returns (predicted_fine_label, triggered_scheme_id, violated_question_id).
     """
-    if scheme_id == "none" or scheme_id not in SCHEME_TO_FALLACY:
-        return "Valid", None
+    scheme = str(instantiated_scheme or "").strip().lower()
+    if scheme == "none" or scheme not in SCHEME_TO_FALLACY:
+        return "Valid", None, None
 
+    q_ids = [q_id for q_id, _ in SCHEME_QUESTIONS[scheme]]
+    by_q_id: dict[str, dict] = {}
     for v in verifications:
-        if v["state"] == "Violated":
-            return SCHEME_TO_FALLACY[scheme_id], v["question_id"]
+        if not isinstance(v, dict):
+            continue
+        q_key = str(v.get("question_id") or "").strip().lower()
+        if q_key:
+            by_q_id[q_key] = v
 
-    if verifications and all(v["state"] == "Satisfied" for v in verifications):
-        return "Valid", None
+    states = {
+        q_id: (
+            normalize_verification_state(by_q_id[q_id.lower()].get("state", "Not Mentioned"))
+            if q_id.lower() in by_q_id
+            else "Not Mentioned"
+        )
+        for q_id in q_ids
+    }
 
-    if not allow_abstention and verifications:
-        if verifications[0]["state"] == "Satisfied":
-            return "Valid", None
-        return SCHEME_TO_FALLACY[scheme_id], verifications[0]["question_id"]
+    for q_id in q_ids:
+        if states[q_id] == "Violated":
+            return SCHEME_TO_FALLACY[scheme], scheme, q_id
 
-    return "Not Enough Context", None
+    if all(states[q_id] == "Satisfied" for q_id in q_ids):
+        return "Valid", scheme, None
+
+    if not allow_abstention:
+        primary_q_id = q_ids[0]
+        if states[primary_q_id] == "Satisfied":
+            return "Valid", scheme, None
+        return SCHEME_TO_FALLACY[scheme], scheme, primary_q_id
+
+    return "Not Enough Context", scheme, None
 
 
 def classify_zero_shot(
@@ -83,7 +104,7 @@ def classify_zero_shot(
         "detected_scheme": None,
         "verifications": [],
         "violated_question_id": None,
-        "explanation": str(resp.get("explanation", "")),
+        "explanation": str(resp.get("explanation") or ""),
     }
 
 
@@ -115,7 +136,7 @@ def classify_cot(
         "detected_scheme": None,
         "verifications": [],
         "violated_question_id": None,
-        "explanation": str(resp.get("reasoning", "")),
+        "explanation": str(resp.get("reasoning") or ""),
     }
 
 
@@ -123,157 +144,308 @@ def run_vbc_step1(
     item: dict,
     llm: LLMClient,
     candidate_classes: tuple[str, ...] = FALLACY_CLASSES,
-) -> tuple[str, str]:
-    """VBC Step 1: Identify the neutral argumentation scheme without fallacy bias."""
+) -> dict:
+    """VBC Step 1: Context-blind routing to the top-2 candidate argumentation schemes."""
     allowed_schemes = {
         s_id for s_id, fallacy in SCHEME_TO_FALLACY.items() if fallacy in candidate_classes
     }
-    full_schemes_list = "\n".join(
-        f'- "{s_id}": {desc}' for s_id, desc in SCHEME_DESCRIPTIONS.items()
-    )
-    system_prompt = (
-        "You are an argumentation analyst. Identify the general reasoning structure used in the text. "
-        "Do NOT judge whether the argument is valid or flawed yet. Respond strictly in JSON."
-    )
-    if candidate_classes == FALLACY_CLASSES:
-        user_prompt = (
-            f"[VBC STEP 1: SCHEME IDENTIFICATION]\n"
-            f"Which of the following general reasoning patterns is primarily used in the argument?\n"
-            f"{full_schemes_list}\n"
-            f'- "none": None of these specific reasoning patterns is used.\n\n'
-            f"{_format_input(item)}\n\n"
-            f'Return JSON: {{"scheme_id": "<scheme_id or none>", "rationale": "<brief explanation>"}}'
-        )
-        resp = llm.complete_json(system_prompt, user_prompt)
-        scheme_id = normalize_scheme_id(resp.get("scheme_id", "none"), allowed_schemes=allowed_schemes)
-        return scheme_id, str(resp.get("rationale", ""))
-
-    # Filtered candidate classes (e.g., 8-class CoCoLoFa benchmark)
-    filtered_schemes_list = "\n".join(
+    schemes_list = "\n".join(
         f'- "{s_id}": {desc}'
         for s_id, desc in SCHEME_DESCRIPTIONS.items()
         if s_id in allowed_schemes
     )
-    user_prompt = (
-        f"[VBC STEP 1: SCHEME IDENTIFICATION]\n"
-        f"Which of the following general reasoning patterns is primarily used in the argument?\n"
-        f"{filtered_schemes_list}\n"
-        f'- "none": None of these specific reasoning patterns is used by the speaker (e.g., general observation, balanced comment, or refuting someone else\'s claim without using one of the patterns above).\n\n'
-        f"{_format_input(item)}\n\n"
-        f'Return JSON: {{"scheme_id": "<scheme_id or none>", "rationale": "<brief explanation>"}}'
-    )
-    # Reuse cached 11-scheme Step 1 answer if it already maps to one of the allowed schemes or 'none'
-    full_prompt = (
-        f"[VBC STEP 1: SCHEME IDENTIFICATION]\n"
-        f"Which of the following general reasoning patterns is primarily used in the argument?\n"
-        f"{full_schemes_list}\n"
-        f'- "none": None of these specific reasoning patterns is used.\n\n'
-        f"{_format_input(item)}\n\n"
-        f'Return JSON: {{"scheme_id": "<scheme_id or none>", "rationale": "<brief explanation>"}}'
-    )
-    cached_full = llm._get_cached_response(
-        [{"role": "system", "content": system_prompt}, {"role": "user", "content": full_prompt}]
-    )
-    if cached_full is not None:
-        try:
-            from src.llm_client import extract_json_object
-            parsed_full = extract_json_object(cached_full)
-            raw_s = normalize_scheme_id(parsed_full.get("scheme_id", "none"))
-            if raw_s == "none" or raw_s in allowed_schemes:
-                return raw_s, str(parsed_full.get("rationale", ""))
-        except Exception:
-            pass
-
-    resp = llm.complete_json(system_prompt, user_prompt)
-    scheme_id = normalize_scheme_id(resp.get("scheme_id", "none"), allowed_schemes=allowed_schemes)
-    rationale = str(resp.get("rationale", ""))
-    return scheme_id, rationale
-
-
-def run_vbc_step2(item: dict, scheme_id: str, llm: LLMClient) -> list[dict]:
-    """VBC Step 2: Check the scheme's critical verification questions against the context."""
-    questions = SCHEME_QUESTIONS.get(scheme_id, [])
-    if not questions:
-        return []
-
-    q_lines = "\n".join(f'- {q_id}: "{q_text}"' for q_id, q_text in questions)
     system_prompt = (
-        "You are a careful argument-and-context verifier. Evaluate each critical question "
-        "against the provided Argument and Context. Respond strictly in JSON."
+        "You are an argumentation analyst. Identify the two closest general reasoning structures "
+        "used by the target Argument's author to support their own claim. "
+        "Do NOT judge whether the argument is valid or flawed yet. Respond strictly in JSON."
     )
     user_prompt = (
-        f"[VBC STEP 2: CRITICAL QUESTION VERIFICATION]\n"
-        f"Reasoning Scheme: {scheme_id}\n"
-        f"Evaluate each verification question below using ONLY these three states:\n"
-        f'- "Satisfied": Concrete evidence in the Context confirms that the critical requirement holds and justifies the speaker\'s inference (or the speaker is merely expressing a balanced observation without making an unwarranted inferential leap).\n'
-        f'- "Violated": Either (a) the Context contradicts the requirement, OR (b) the speaker asserts a conclusion using this reasoning scheme without concrete substantiating warrant in the provided Context (e.g., an unverified authority, bandwagon assertion, false dichotomy, hasty generalization, speculative chain, appeal to nature/tradition as self-justifying, or dismissing an issue because worse problems exist).\n'
-        f'- "Not Mentioned": Use ONLY when NO external context is provided ("[No additional context provided]") and the bare statement alone cannot be evaluated without missing external facts.\n\n'
-        f"Verification Questions:\n{q_lines}\n\n"
-        f"{_format_input(item)}\n\n"
-        f'Return JSON: {{"verifications": [{{"question_id": "<q_id>", "state": "Satisfied|Violated|Not Mentioned", "evidence": "<brief quote or reason>"}}]}}'
+        f"[VBC STEP 1: TOP-2 SCHEME ROUTING]\n"
+        f"Select the top-2 closest reasoning patterns used by the target Argument's author to support their own claim "
+        f"(primary_scheme and secondary_scheme, must be distinct scheme_ids from the list). "
+        f"Do NOT select a pattern that the target Argument's author is only quoting, questioning, or criticizing from someone else rather than using themselves:\n"
+        f"{schemes_list}\n\n"
+        f"{_format_argument_only(item)}\n\n"
+        f'Return JSON: {{"primary_scheme": "<best matching scheme_id from list>", '
+        f'"secondary_scheme": "<second best matching scheme_id from list>", '
+        f'"rationale": "<brief explanation>"}}'
     )
 
     resp = llm.complete_json(system_prompt, user_prompt)
+    p1 = normalize_scheme_id(resp.get("primary_scheme", ""), allowed_schemes=allowed_schemes)
+    p2 = normalize_scheme_id(
+        resp.get("secondary_scheme", ""),
+        allowed_schemes=allowed_schemes - {p1},
+    )
+    rationale = str(resp.get("rationale") or "")
+    return {
+        "primary_scheme": p1,
+        "secondary_scheme": p2,
+        "candidate_schemes": [s for s in (p1, p2) if s != "none"],
+        "rationale": rationale,
+    }
+
+
+def _normalize_instantiated_scheme(raw: object, candidate_schemes: list[str]) -> str:
+    """Normalize Step 2 instantiated_scheme strictly against candidate_schemes, falling back to 'none'."""
+    cleaned = str(raw or "").strip().lower().strip("\"' .")
+    if not cleaned or cleaned in ("none", "neither", "null", "n/a"):
+        return "none"
+    if cleaned.startswith(("none ", "none:", "none(", "none,", "none-", "neither ")):
+        return "none"
+    allowed = set(candidate_schemes)
+    if cleaned in allowed:
+        return cleaned
+    return normalize_scheme_id(cleaned, allowed_schemes=allowed)
+
+
+def run_vbc_step2(
+    item: dict,
+    scheme_ids: list[str] | str,
+    llm: LLMClient,
+    allow_abstention: bool | None = None,
+) -> dict:
+    """VBC Step 2: Reconstruct the author's inference, select the instantiated scheme, and verify its 2 CQs."""
+    raw_ids = [scheme_ids] if isinstance(scheme_ids, str) else list(scheme_ids)
+    valid_schemes = list(dict.fromkeys(s_id for s_id in raw_ids if s_id in SCHEME_QUESTIONS))
+    if not valid_schemes:
+        return {
+            "author_premise": "",
+            "author_conclusion": "",
+            "instantiated_scheme": "none",
+            "verifications": [],
+        }
+
+    has_context = bool(str(item.get("context") or "").strip())
+    abstention_mode = (not has_context) if allow_abstention is None else allow_abstention
+
+    scheme_blocks: list[str] = []
+    for s_id in valid_schemes:
+        desc = SCHEME_DESCRIPTIONS.get(s_id, "")
+        q_lines = "\n".join(f'  - {q_id}: "{q_text}"' for q_id, q_text in SCHEME_QUESTIONS[s_id])
+        scheme_blocks.append(f'Scheme "{s_id}" ({desc}):\n{q_lines}')
+    questions_block = "\n\n".join(scheme_blocks)
+    scheme_choices = "|".join(valid_schemes + ["none"])
+
+    op1_block = (
+        "Operation 1 - Reconstruct the Author's Inference:\n"
+        '- "author_premise": Concisely state the grounds or reason offered by the target Argument\'s author '
+        '(or "" if no supporting premise is offered).\n'
+        '- "author_conclusion": Concisely state the claim or conclusion drawn by the target Argument\'s author.\n\n'
+    )
+    op2_block = (
+        "Operation 2 - Select Instantiated Scheme:\n"
+        f'- "instantiated_scheme": Select the single candidate scheme from {{{", ".join(valid_schemes)}}} '
+        "that is actually instantiated by the author's reconstructed premise-to-conclusion link, "
+        'or "none" if none of the candidate schemes is instantiated by the author\'s own inference '
+        "(for instance, when the author only reports, questions, or refutes someone else's reasoning, "
+        "or makes a claim without relying on a candidate scheme's inferential link).\n\n"
+    )
+
+    if abstention_mode:
+        op3_block = (
+            "Operation 3 - Critical-Question Verification (judge strictly against the Argument alone; "
+            "external context is absent):\n"
+            '- If "instantiated_scheme" is "none", return "verifications": [].\n'
+            '- Otherwise, verify ONLY the 2 critical questions belonging to "instantiated_scheme":\n'
+            '  - "Satisfied": Concrete factual, empirical, or domain-relevant substantiation within the Argument '
+            "itself confirms the critical requirement holds (merely asserting a scheme's premise does NOT satisfy its warrant).\n"
+            '  - "Violated": The Argument itself explicitly contradicts or self-violates the critical requirement '
+            "on its face (do NOT mark Violated merely because external supporting context is absent).\n"
+            '  - "Not Mentioned": Resolving the critical requirement depends on external facts absent from the '
+            "supplied text (primary epistemic abstention state when external context is absent).\n\n"
+        )
+    else:
+        op3_block = (
+            "Operation 3 - Critical-Question Verification (judge strictly against the supplied Argument and Context):\n"
+            '- If "instantiated_scheme" is "none", return "verifications": [].\n'
+            '- Otherwise, verify ONLY the 2 critical questions belonging to "instantiated_scheme":\n'
+            '  - "Satisfied": Concrete factual, empirical, or domain-relevant substantiation in the supplied text '
+            "confirms the critical requirement holds (merely asserting a scheme's premise does NOT satisfy its warrant).\n"
+            '  - "Violated": Either the supplied text/context contradicts the critical requirement, OR the author '
+            "relies on the scheme's premise to draw a conclusion without concrete substantiation satisfying "
+            "the requirement (unmet burden of proof).\n"
+            '  - "Not Mentioned": Resolving the critical requirement depends on external facts absent from the '
+            "supplied text (avoid on primary warrants unless genuinely undecidable).\n\n"
+        )
+
+    system_prompt = (
+        "You are a careful informal-logic analyst and argument verifier. "
+        "First reconstruct the target Argument author's own premise and conclusion, "
+        "then determine which candidate argumentation scheme (if any) is actually instantiated "
+        "by that premise-to-conclusion link, and finally verify only that instantiated scheme's "
+        "critical questions strictly against concrete evidence. Respond strictly in JSON."
+    )
+    user_prompt = (
+        f"[VBC STEP 2: ARGUMENT RECONSTRUCTION & CRITICAL QUESTION VERIFICATION]\n"
+        f"Candidate Argumentation Schemes: {', '.join(valid_schemes)}\n\n"
+        f"{op1_block}"
+        f"{op2_block}"
+        f"{op3_block}"
+        f"Candidate Schemes and Critical Questions:\n{questions_block}\n\n"
+        f"{_format_input(item)}\n\n"
+        f'Return JSON: {{"author_premise": "<grounds offered by author>", '
+        f'"author_conclusion": "<claim drawn by author>", '
+        f'"instantiated_scheme": "{scheme_choices}", '
+        f'"verifications": [{{"scheme_id": "<instantiated_scheme>", "question_id": "<q_id>", '
+        f'"state": "Satisfied|Violated|Not Mentioned", "evidence": "<brief quote or reason>"}}]}}'
+    )
+
+    resp = llm.complete_json(system_prompt, user_prompt)
+    author_premise = str(resp.get("author_premise") or "").strip()
+    author_conclusion = str(resp.get("author_conclusion") or "").strip()
+    instantiated_scheme = _normalize_instantiated_scheme(
+        resp.get("instantiated_scheme"), valid_schemes
+    )
+
+    if instantiated_scheme == "none":
+        return {
+            "author_premise": author_premise,
+            "author_conclusion": author_conclusion,
+            "instantiated_scheme": "none",
+            "verifications": [],
+        }
+
     raw_verifs = resp.get("verifications", [])
-    by_id = {str(v.get("question_id", "")): v for v in raw_verifs if isinstance(v, dict)}
+    if not isinstance(raw_verifs, list):
+        raw_verifs = []
+    by_id = {
+        str(v.get("question_id") or "").strip().lower(): v
+        for v in raw_verifs
+        if isinstance(v, dict)
+    }
 
     results: list[dict] = []
-    for q_id, q_text in questions:
-        matched = by_id.get(q_id, {})
+    for q_id, q_text in SCHEME_QUESTIONS[instantiated_scheme]:
+        matched = by_id.get(q_id.lower(), {})
         results.append(
             {
+                "scheme_id": instantiated_scheme,
                 "question_id": q_id,
                 "question_text": q_text,
                 "state": normalize_verification_state(matched.get("state", "Not Mentioned")),
-                "evidence": str(matched.get("evidence", "")),
+                "evidence": str(matched.get("evidence") or ""),
             }
         )
-    return results
+    return {
+        "author_premise": author_premise,
+        "author_conclusion": author_conclusion,
+        "instantiated_scheme": instantiated_scheme,
+        "verifications": results,
+    }
 
 
 def classify_vbc(
     item: dict,
     llm: LLMClient,
     candidate_classes: tuple[str, ...] = FALLACY_CLASSES,
+    allow_abstention: bool | None = None,
+    step1_override: dict | None = None,
+    model_name: str = "VBC",
 ) -> dict:
     """Proposed 3-Step Verify-Before-Classify (VBC) pipeline."""
-    scheme_id, step1_rationale = run_vbc_step1(item, llm, candidate_classes=candidate_classes)
-    if scheme_id == "none":
-        return {
-            "instance_id": item["id"],
-            "model_name": "VBC",
-            "predicted_fine_label": "Valid",
-            "predicted_label": "Valid",
-            "detected_scheme": "none",
+    step1 = (
+        step1_override
+        if step1_override is not None
+        else run_vbc_step1(item, llm, candidate_classes=candidate_classes)
+    )
+    p1 = step1["primary_scheme"]
+    p2 = step1["secondary_scheme"]
+    candidate_schemes = step1["candidate_schemes"]
+
+    has_context = bool(str(item.get("context") or "").strip())
+    effective_allow_abstention = (not has_context) if allow_abstention is None else allow_abstention
+    if candidate_schemes:
+        step2 = run_vbc_step2(item, candidate_schemes, llm, allow_abstention=effective_allow_abstention)
+    else:
+        step2 = {
+            "author_premise": "",
+            "author_conclusion": "",
+            "instantiated_scheme": "none",
             "verifications": [],
-            "violated_question_id": None,
-            "explanation": f"No target scheme detected ({step1_rationale}).",
         }
 
-    has_context = bool(item.get("context", "").strip())
-    verifications = run_vbc_step2(item, scheme_id, llm)
-    fine_label, violated_q = decide_from_verifications(
-        scheme_id, verifications, allow_abstention=not has_context
+    author_premise = step2["author_premise"]
+    author_conclusion = step2["author_conclusion"]
+    instantiated_scheme = step2["instantiated_scheme"]
+    verifications = step2["verifications"]
+
+    fine_label, triggered_scheme, violated_q = decide_from_verifications(
+        instantiated_scheme,
+        verifications,
+        allow_abstention=effective_allow_abstention,
+    )
+    detected_scheme = triggered_scheme or "none"
+
+    violated_entry = (
+        next((v for v in verifications if v["question_id"] == violated_q), None)
+        if violated_q
+        else None
+    )
+    warrant_fallback_triggered = bool(
+        not effective_allow_abstention
+        and violated_q is not None
+        and (violated_entry is None or violated_entry.get("state") != "Violated")
     )
 
     if violated_q:
-        failed_ev = next((v["evidence"] for v in verifications if v["question_id"] == violated_q), "")
-        explanation = f"Scheme '{scheme_id}' violated {violated_q}: {failed_ev}"
+        failed_ev = violated_entry["evidence"] if violated_entry else ""
+        if warrant_fallback_triggered:
+            explanation = (
+                f"Scheme '{detected_scheme}' lacked substantiated primary warrant on {violated_q} "
+                f"(burden-of-proof fallback): {failed_ev}"
+            )
+        else:
+            explanation = f"Scheme '{detected_scheme}' violated {violated_q}: {failed_ev}"
     elif fine_label == "Valid":
-        explanation = f"Scheme '{scheme_id}' verified: all critical questions satisfied."
+        if not candidate_schemes:
+            explanation = f"No valid scheme detected ({step1['rationale']})."
+        elif triggered_scheme is None:
+            explanation = (
+                "Reconstructed author inference does not instantiate any candidate scheme."
+            )
+        else:
+            explanation = f"Scheme '{detected_scheme}' verified: critical warrant satisfied."
     else:
-        explanation = f"Scheme '{scheme_id}' detected, but context does not mention required verification facts."
+        explanation = (
+            f"Scheme '{detected_scheme}' detected, but context does not mention required verification facts."
+        )
 
     return {
         "instance_id": item["id"],
-        "model_name": "VBC",
+        "model_name": model_name,
         "predicted_fine_label": fine_label,
         "predicted_label": to_coarse_label(fine_label),
-        "detected_scheme": scheme_id,
+        "detected_scheme": detected_scheme,
+        "primary_scheme": p1,
+        "secondary_scheme": p2,
+        "author_premise": author_premise,
+        "author_conclusion": author_conclusion,
         "verifications": verifications,
         "violated_question_id": violated_q,
+        "warrant_fallback_triggered": warrant_fallback_triggered,
         "explanation": explanation,
     }
+
+
+def classify_hybrid_vbc(
+    item: dict,
+    llm: LLMClient,
+    router: PrecomputedStep1Router,
+    candidate_classes: tuple[str, ...] = COCOLOFA_FALLACY_CLASSES,
+    allow_abstention: bool | None = None,
+    model_name: str = "Hybrid_VBC",
+) -> dict:
+    """Hybrid VBC: precomputed encoder Step 1 routing paired with LLM Step 2 verification and Step 3."""
+    step1 = router.route(item, candidate_classes=candidate_classes)
+    return classify_vbc(
+        item,
+        llm,
+        candidate_classes=candidate_classes,
+        allow_abstention=allow_abstention,
+        step1_override=step1,
+        model_name=model_name,
+    )
 
 
 def classify_vbc_ablated(
@@ -282,27 +454,39 @@ def classify_vbc_ablated(
     candidate_classes: tuple[str, ...] = FALLACY_CLASSES,
 ) -> dict:
     """Experiment 4 Ablation (VBC-NoStep2): Runs Step 1 scheme detection, skips Step 2 verification questions."""
-    scheme_id, step1_rationale = run_vbc_step1(item, llm, candidate_classes=candidate_classes)
-    if scheme_id == "none":
+    step1 = run_vbc_step1(item, llm, candidate_classes=candidate_classes)
+    p1 = step1["primary_scheme"]
+    p2 = step1["secondary_scheme"]
+    candidate_schemes = step1["candidate_schemes"]
+    detected_scheme = p1 if p1 != "none" else (candidate_schemes[0] if candidate_schemes else "none")
+
+    if not candidate_schemes:
         return {
             "instance_id": item["id"],
             "model_name": "VBC_Ablated",
             "predicted_fine_label": "Valid",
             "predicted_label": "Valid",
             "detected_scheme": "none",
+            "primary_scheme": p1,
+            "secondary_scheme": p2,
             "verifications": [],
             "violated_question_id": None,
-            "explanation": f"No target scheme detected ({step1_rationale}).",
+            "explanation": f"No valid scheme detected ({step1['rationale']}).",
         }
 
+    schemes_summary = "\n".join(
+        f"- {role}: {s_id} ({SCHEME_DESCRIPTIONS.get(s_id, '')})"
+        for role, s_id in (("Primary Scheme", p1), ("Secondary Scheme", p2))
+        if s_id != "none"
+    )
     labels_str = ", ".join(f'"{c}"' for c in candidate_classes) + ', or "Valid"'
     system_prompt = (
         "You are an expert in informal logic. Given the argument, its context, and the detected "
-        "reasoning scheme, classify the argument. Respond strictly in JSON."
+        "reasoning schemes, classify the argument. Respond strictly in JSON."
     )
     user_prompt = (
         f"[VBC ABLATED STEP 3: DIRECT CLASSIFICATION FROM SCHEME]\n"
-        f"Detected Reasoning Scheme: {scheme_id} ({SCHEME_DESCRIPTIONS.get(scheme_id, '')})\n"
+        f"Detected Reasoning Schemes:\n{schemes_summary}\n"
         f"Classify the argument into one of: {labels_str}.\n\n"
         f"{_format_input(item)}\n\n"
         f'Return JSON: {{"predicted_label": "<label>", "explanation": "<1-sentence reason>"}}'
@@ -315,8 +499,10 @@ def classify_vbc_ablated(
         "model_name": "VBC_Ablated",
         "predicted_fine_label": fine_label,
         "predicted_label": to_coarse_label(fine_label),
-        "detected_scheme": scheme_id,
+        "detected_scheme": detected_scheme,
+        "primary_scheme": p1,
+        "secondary_scheme": p2,
         "verifications": [],
         "violated_question_id": None,
-        "explanation": str(resp.get("explanation", "")),
+        "explanation": str(resp.get("explanation") or ""),
     }

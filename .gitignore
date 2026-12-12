@@ -18,8 +18,10 @@ env/
 .env.*
 !.env.example
 
-# Local LLM response cache
+# Local LLM response cache and run backups
 cache/
+results_backup/
+data/cocolofa_train.json
 *.db
 *.sqlite
 *.sqlite3
@@ -39,3 +41,5 @@ cache/
 Thumbs.db
 
 chatgpt-review.md
+Lab9_12.pdf
+/docs
