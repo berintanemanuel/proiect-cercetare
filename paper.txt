@@ -1,8 +1,8 @@
 1. Abstract:
-Large Language Models (LLMs) have improved in many NLP tasks, but detecting and classifying logical fallacies remains a difficut problem for them.
-In particular, they struggle with detecting valid reasoning and often misclassify valid arguments as fallacious, regardless of the existing context. We present a novel approach to remedy this problem through a two-step approach which we call Verify-before-Classify (VBC).
-Our method first detects the argument schema based on Walton's argumenation schemes, then asks two scheme-specific verifying questions to determine the validity of the argument.
-In addition, we test the impact of context-availability in fallacy detection with a new dataset of argument triplets, each bare argument having both supporting and undermining context.
-We evaluate our approach against this new dataset as well as other publically-available datasets with 2 LLM models from the Qwen and LLaMA series.
-Our results show that our method provides a significant improvement in the classification of valid arguments, while also improving overall classification compared to standard zero-shot and chain-of-thought (CoT) methods,
-with false positive rates decrease of up to 0.33 in CoT settings and up to 0.53 in zero shot settings.  
+Large Language Models (LLMs) have improved in many NLP tasks, but detecting and classifying logical fallacies remains challenging.
+In particular, LLMs rely heavily on surface cues and frequently misclassify valid arguments as fallacious, even when surrounding context justifies the reasoning. To address this limitation, we introduce Verify-Before-Classify (VBC), a two-step framework grounded in Walton's argumentation schemes.
+Our method first detects the underlying argumentation scheme using a fine-tuned DeBERTa model, and then evaluates two scheme-specific verifying questions to determine the validity of the argument before assigning a fallacy label.
+In addition, we test the impact of context availability in fallacy detection with a new dataset of argument triplets, named Context Triplets, pairing each bare argument with supporting and undermining context.
+We evaluate our approach on this new dataset as well as two other publicly available datasets, CoCoLoFa and Scheme Foils, with two open-weight LLMs from the Qwen and LLaMA series.
+Our evaluation shows that our method provides a significant improvement in the recognition of valid reasoning, while also improving overall classification compared to standard zero-shot and chain-of-thought (CoT) methods,
+reducing false positive rates by up to 60.2 percentage points relative to zero-shot baselines, and up to 33.7 percentage points relative to CoT baselines on CoCoLoFa, and by up to 83.9 and 43.3 percentage points, respectively, on Context Triplets.  
