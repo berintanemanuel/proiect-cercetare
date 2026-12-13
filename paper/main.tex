@@ -303,7 +303,32 @@ With the dev-tuned confidence gate ($\tau=0.90$), \texttt{Hybrid\_VBC} skips Sta
 
 \section{Discussion and Error Analysis}
 \label{sec:discussion}
-% TODO: Interpretation of results against RQ1--RQ3, qualitative error analysis, and threats to validity.
+
+\subsection{Addressing the Research Questions}
+\label{sec:disc-rqs}
+
+Our empirical findings directly answer RQ1 through RQ3. For \textbf{RQ1}, both single-step LLM prompts and fine-tuned encoders exhibit severe surface-shortcut bias: \texttt{ZeroShot} and \texttt{CoT} frequently flag valid arguments even when supporting context is provided, and \texttt{Pure\_DeBERTa} pairs strong in-distribution CoCoLoFa accuracy with complete insensitivity to context on Context Triplets and a +50.6 pp FPR surge on Scheme Foils.
+
+For \textbf{RQ2}, decoupling scheme identification from critical-question verification in \texttt{Hybrid\_VBC} yields consistent, statistically significant reductions in false positives and higher overall accuracy across Context Triplets and CoCoLoFa on both LLM families, while cutting \texttt{Pure\_DeBERTa}'s Scheme Foils errors substantially. For \textbf{RQ3}, the ablation (\texttt{VBC\_Ablated}) confirms that Stage~2 verification is indispensable, as scheme naming alone amplifies fallacy bias. Furthermore, delegating Stage~1 to a gated DeBERTa router outperforms end-to-end LLM routing by over 20 accuracy points on noisy CoCoLoFa comments while reducing LLM calls by two-thirds.
+
+\subsection{Qualitative Error Analysis}
+\label{sec:disc-errors}
+
+Inspecting per-class performance and individual verification traces reveals three key behavioral patterns behind our results.
+
+\paragraph{Backbone Strictness vs.\ Recall Trade-Off.}
+Qwen3-8B and Llama-3.1-8B occupy opposite ends of a verification strictness spectrum. Qwen3-8B acts as a strict verifier: it triggers the Stage~3 burden-of-proof fallback on zero CoCoLoFa or triplet items (and only 2.1\% of Scheme Foils), delivering strong CoCoLoFa Macro-F1 across most classes. However, on context-free Scheme Foils ($\alpha = 0$), this strictness causes Qwen3-8B to penalize reasonable everyday arguments that reference unnamed experts or general trends without hard statistics (most visibly on \emph{Slippery Slope} and \emph{Hasty Generalization} foils, where it flags phrases like ``a lot of experts warn'' for lacking sample-size details). Llama-3.1-8B is far more permissive in Stage~2: it suppresses Scheme Foils FPR to 8.4\% (below 14\% on seven of the eight schemes) and reaches 4.5\% Valid FPR on Context Triplets, but misses more genuine fallacies on CoCoLoFa and relies more often on the Stage~3 fallback (11.9\% of CoCoLoFa items).
+
+\paragraph{Per-Class Bottlenecks on CoCoLoFa.}
+On Qwen3-8B, \texttt{Hybrid\_VBC} achieves 78\% to 85\% F1 on six of the eight CoCoLoFa classes, but drops sharply on \emph{Appeal to Authority} (34.3\%) and \emph{Hasty Generalization} (48.7\%). Trace inspection shows that Stage~1 usually identifies \texttt{authority\_citation} correctly, yet Stage~2's instantiation filter (Operation~2) often rejects it as \texttt{none} when commenters invoke authority indirectly through rhetorical questions (e.g., asking why prominent journalism leaders have not intervened). For \emph{Hasty Generalization}, even \texttt{Pure\_DeBERTa} reaches only 56.3\% F1, reflecting high inherent ambiguity in brief news comments.
+
+\paragraph{Rescuing Surface-Triggered Valid Arguments.}
+Qualitative traces confirm why \texttt{Hybrid\_VBC} curbs false positives. On native valid CoCoLoFa comments praising the historical value of preserving natural landmarks (\texttt{cocolofa\_5121}), \texttt{ZeroShot} and \texttt{CoT} trigger on ``natural'' (\emph{Appeal to Nature}) and \texttt{Pure\_DeBERTa} triggers on ``history'' (\emph{Appeal to Tradition}), whereas \texttt{Hybrid\_VBC} verifies the underlying warrant and outputs \texttt{Valid}. Likewise, on Scheme Foils citing regional political scientists on Central American politics (\texttt{sf\_cocolofa\_appeal\_to\_authority\_2}), \texttt{Pure\_DeBERTa} flags an \emph{Appeal to Authority}, while \texttt{Hybrid\_VBC} confirms domain-relevant expertise and rescues the argument as \texttt{Valid}.
+
+\subsection{Validity of Conclusions}
+\label{sec:disc-validity}
+
+Four methodological controls support the validity of these conclusions: (1) strict train/dev/test isolation, with DeBERTa trained solely on CoCoLoFa \texttt{train}, the gate $\tau = 0.90$ chosen on \texttt{dev}, and \texttt{test} evaluated once; (2) blind construction of \texttt{blind\_v2} without access to VBC prompts or critical questions; (3) evaluation across two distinct open-weight model families backed by 5,000-resample bootstrap CIs and exact paired McNemar tests; and (4) greedy decoding ($T=0.0$) with deterministic response caching for reproducibility.
 
 \section{Conclusion}
 \label{sec:conclusion}
