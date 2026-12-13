@@ -88,7 +88,105 @@ Several recent works augment LLM fallacy reasoning with structured prompts or in
 
 \section{Methodology}
 \label{sec:method}
-% TODO: Formal VBC / Hybrid VBC architecture, critical question taxonomy, symbolic decision rule, and Context Triplets construction.
+
+We now formalize the \textbf{Verify-Before-Classify (VBC)} framework and describe the construction of our controlled \textbf{Context Triplets} diagnostic benchmark.
+
+\subsection{Problem Formulation and Scheme Taxonomy}
+\label{sec:method-taxonomy}
+
+Each input instance is a pair $x = (a, c)$, where $a \in \Sigma^*$ denotes the target argument and $c \in \Sigma^* \cup \{\emptyset\}$ denotes optional accompanying context (e.g., a news article excerpt, parent comment, or scenario description). Given an active set of candidate fallacy classes $\mathcal{Y}_{\text{cand}}$ and the non-fallacious label $\text{Valid}$, the objective is to assign a label $\hat{y} \in \mathcal{Y}_{\text{cand}} \cup \{\text{Valid}\}$ (or, in fine-grained context-free evaluation, the epistemic abstention state $\text{Not Enough Context}$, abbreviated $\text{NEC}$). In our primary cross-benchmark evaluation, $|\mathcal{Y}_{\text{cand}}| = 8$, aligning with the eight CoCoLoFa fallacy classes.\footnote{Our complete taxonomy also covers \emph{False Cause}, \emph{Faulty Analogy}, and \emph{Ad Hominem} ($11$ classes total); we restrict the unified evaluation to the $8$ classes shared across CoCoLoFa, Scheme Foils, and the aligned Context Triplets subset.}
+
+Grounded in Walton's theory of defeasible argumentation \citep{walton2008argumentation}, we pair every fallacy class $y \in \mathcal{Y}_{\text{cand}}$ via a one-to-one bijection $\phi: \mathcal{P}_{\text{cand}} \to \mathcal{Y}_{\text{cand}}$ with a \emph{neutral argumentation scheme} $p \in \mathcal{P}_{\text{cand}}$ described without fallacy-bearing terminology (Table~\ref{tab:schemes}). Each scheme $p$ maps to an ordered pair of domain-agnostic critical questions $Q_p = (q_{p,1}, q_{p,2})$:
+\begin{itemize}[leftmargin=*, itemsep=1pt, topsep=2pt]
+    \item $q_{p,1}$ checks the \textbf{primary affirmative warrant} required for the inference to stand;
+    \item $q_{p,2}$ checks \textbf{secondary defeaters or disqualifiers} (e.g., conflicts of interest, unrepresentative samples, missing safeguards, or viable alternatives).
+\end{itemize}
+Although Walton's original catalogues list up to six questions per scheme, condensing overlapping criteria into two complementary checks (affirmative warrant plus defeater check) preserves normative coverage while enabling reliable single-call structured verification. Full scheme descriptions and verbatim critical questions are provided in Appendix~\ref{sec:appendix}.
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Fallacy Class} ($y = \phi(p)$) & \textbf{Neutral Scheme} ($p$) & \textbf{Primary Warrant ($q_{p,1}$)} & \textbf{Secondary Defeater ($q_{p,2}$)} \\
+\midrule
+Appeal to Authority & \texttt{authority\_citation} & Verified domain-relevant expertise & Free of bias; consistent with field evidence \\
+Appeal to Majority & \texttt{popular\_consensus} & Established, conclusion-relevant majority & Consistent with independent factual evidence \\
+False Dilemma & \texttt{disjunctive\_framing} & Options genuinely exclusive \& exhaustive & Middle grounds or alternatives ruled out \\
+Hasty Generalization & \texttt{sample\_generalization} & Sufficiently large and broad sample & Representative; free of selection bias \\
+Slippery Slope & \texttt{consequence\_chain} & Substantiated causal/precedential chain & Effective safeguards absent or insufficient \\
+Appeal to Nature & \texttt{naturalness\_appeal} & Independent functional/empirical merit & Harms and alternative merits accounted for \\
+Appeal to Tradition & \texttt{tradition\_appeal} & Current practical/institutional justification & Still effective; no superior alternatives \\
+Appeal to Worse Problems & \texttt{relative\_privation} & Issues compete for same limited resources & Addressing minor issue impedes urgent one \\
+\bottomrule
+\end{tabular}
+\caption{One-to-one mapping $\phi$ between neutral argumentation schemes and the eight evaluated fallacy classes, alongside the primary affirmative warrant ($q_{p,1}$) and secondary defeater ($q_{p,2}$) checked during VBC Stage~2.}
+\label{tab:schemes}
+\end{table*}
+
+\subsection{The Verify-Before-Classify (VBC) Architecture}
+\label{sec:method-vbc}
+
+Rather than predicting a fallacy directly from surface phrasing, VBC separates classification into two neural stages---context-blind scheme routing and context-grounded verification---followed by a deterministic symbolic decision rule.
+
+\paragraph{Stage 1: Context-Blind Top-2 Scheme Routing.}
+Stage~1 receives \emph{only} the target argument $a$, preventing contextual evidence leakage into scheme detection and guaranteeing identical routing across counterfactual context variants. Instead of committing to a brittle top-1 guess or permitting premature abstention, the router $f_{\text{route}}(a; \mathcal{P}_{\text{cand}})$ selects the top-2 distinct candidate schemes $S(a) = (p_1, p_2) \in \mathcal{P}_{\text{cand}}^2$. We study two instantiations:
+\begin{enumerate}[leftmargin=*, itemsep=1pt, topsep=2pt]
+    \item \textbf{End-to-End LLM VBC (\texttt{VBC}):} An LLM reads the neutral scheme descriptions and selects $(p_1, p_2)$ used by the argument's author (requiring 2 LLM calls per item overall).
+    \item \textbf{Hybrid VBC (\texttt{Hybrid\_VBC}, our primary configuration):} A lightweight \texttt{DeBERTa-v3-base} encoder \citep{he2023debertav3} fine-tuned on argument text only from CoCoLoFa \texttt{train} ($N = 5{,}370$, 9-class softmax over $\mathcal{Y}_{\text{cand}} \cup \{\text{Valid}\}$) predicts $P(y \mid a)$ with zero LLM calls. Ranking the eight fallacy probabilities yields $(p_1, p_2)$. To further save compute on clearly non-fallacious inputs, we introduce an encoder \textbf{confidence gate} $\tau \in [0, 1]$:
+    \begin{equation}
+    \label{eq:tau-gate}
+    S_\tau(a) =
+    \begin{cases}
+    \emptyset & \text{if } P(\text{Valid} \mid a) \ge \tau, \\
+    (p_1, p_2) & \text{otherwise.}
+    \end{cases}
+    \end{equation}
+    When $S_\tau(a) = \emptyset$, Stage~2 is skipped and the model outputs $\text{Valid}$ at zero LLM cost; otherwise, only a single Stage~2 LLM call is invoked.
+\end{enumerate}
+
+\paragraph{Stage 2: Argument Reconstruction and Critical-Question Verification.}
+Given $(a, c)$ and candidate schemes $S_\tau(a) = (p_1, p_2)$, an LLM executes three structured operations within a single JSON call:
+\begin{enumerate}[leftmargin=*, itemsep=1pt, topsep=2pt]
+    \item \emph{Inference Reconstruction:} Extracts the author's own premise and conclusion, distinguishing claims asserted by the author from positions merely quoted, questioned, or criticized.
+    \item \emph{Scheme Instantiation Selection:} Chooses the single candidate $p^* \in \{p_1, p_2, \text{none}\}$ genuinely instantiated by the author's reconstructed premise-to-conclusion link, filtering out non-argumentative idioms (e.g., ``it is only natural to be suspicious'') and forced runner-up candidates.
+    \item \emph{Critical-Question Verification:} If $p^* \neq \text{none}$, evaluates only $Q_{p^*} = (q_{p^*,1}, q_{p^*,2})$ against $(a, c)$, assigning each question a discrete state $v_j \in \{-1, 0, +1\}$ corresponding to \texttt{Violated} ($-1$), \texttt{Not Mentioned} ($0$), or \texttt{Satisfied} ($+1$), accompanied by a brief textual justification.
+\end{enumerate}
+
+Verification semantics adapt to a binary epistemic abstention indicator $\alpha \in \{0, 1\}$, set by default to $\alpha = \mathbb{I}[c = \emptyset]$. When external context is absent ($\alpha = 1$, e.g., bare claims), \texttt{Violated} is restricted to explicit self-contradictions inside $a$, and \texttt{Not Mentioned} serves as epistemic abstention. When context is provided or items are evaluated as self-contained ($\alpha = 0$, e.g., supporting/undermining triplets, CoCoLoFa, and Scheme Foils), \texttt{Violated} follows Walton's \emph{burden-of-proof principle}: either $(a, c)$ contradicts the condition, or the speaker invokes a presumptive scheme to draw a conclusion without concrete supporting warrant.
+
+\paragraph{Stage 3: Deterministic Symbolic Decision Rule.}
+If $S_\tau(a) = \emptyset$ or $p^* = \text{none}$, VBC outputs $\hat{y}_{\text{fine}} = \text{Valid}$. Otherwise, given $p^* \in \mathcal{P}_{\text{cand}}$ and verification vector $(v_1, v_2) \in \{-1, 0, +1\}^2$, the fine-grained prediction is computed by the mutually exclusive and exhaustive rule:
+\begin{equation}
+\label{eq:decision}
+\hat{y}_{\text{fine}} =
+\begin{cases}
+\phi(p^*) & \text{if } \min(v_1, v_2) = -1, \\
+\text{Valid} & \text{if } v_1 = +1 \land (v_2 = +1 \lor \alpha = 0), \\
+\phi(p^*) & \text{if } \alpha = 0 \land v_1 = 0 \land v_2 \ge 0, \\
+\text{NEC} & \text{if } \alpha = 1 \land \min(v_1, v_2) = 0.
+\end{cases}
+\end{equation}
+The first branch flags any explicitly violated critical question; the second validates arguments whose primary warrant holds without a defeater; the third enforces the burden-of-proof fallback when context is available yet the primary warrant remains unsubstantiated (we log its trigger rate in Section~\ref{sec:discussion}); and the fourth abstains strictly on ungrounded bare claims ($\alpha = 1$), preventing $\text{NEC}$ from acting as an artificial escape hatch on context-bearing benchmarks. For standard multi-class evaluation against $\mathcal{Y}_{\text{cand}} \cup \{\text{Valid}\}$, a coarse projection $\pi(\hat{y}_{\text{fine}})$ maps both $\text{Valid}$ and $\text{NEC}$ to $\text{Valid}$, whereas triplet-level consistency explicitly rewards $\text{NEC}$ on bare claims.
+
+\paragraph{Originality Relative to Prior Work.}
+Unlike single-step classifiers, training-time counterfactual debiasing \citep{singh-2026-debiasing}, or prompt-enrichment methods that synthesize implicit cues internally \citep{jeong-etal-2025-large}, VBC decouples context-blind scheme routing from context-grounded Waltonian verification and maps structured verification outcomes to labels via an inspectable symbolic rule. Moreover, delegating Stage~1 to a gated DeBERTa router combines the high scheme recall of supervised encoders with the contextual judgment of LLMs at lower average LLM call volume than single-step prompting.
+
+\subsection{The Context Triplets Diagnostic Benchmark}
+\label{sec:method-triplets}
+
+Standard fallacy datasets rarely isolate whether a model genuinely conditions its judgment on surrounding evidence rather than lexical cues in the argument itself. To measure context sensitivity directly, we construct \textbf{Context Triplets}, a counterfactual benchmark in which each triplet $t_i = (x_i^{\text{bare}}, x_i^{\text{supp}}, x_i^{\text{und}})$ pairs an \emph{identical} argument $a_i$ with three contextual conditions:
+\begin{itemize}[leftmargin=*, itemsep=1pt, topsep=2pt]
+    \item \textbf{Bare ($c_i = \emptyset$, $\alpha = 1$):} The argument in isolation, where validity cannot be determined without external facts (fine label: $\text{NEC}$; coarse label: $\text{Valid}$).
+    \item \textbf{Supporting ($c_i = c_i^{\text{supp}}$, $\alpha = 0$):} Stipulated scenario facts confirming that the underlying scheme's critical requirements hold (label: $\text{Valid}$).
+    \item \textbf{Undermining ($c_i = c_i^{\text{und}}$, $\alpha = 0$):} Stipulated scenario facts defeating a critical requirement of the scheme (label: exact fallacy $y_i^* \in \mathcal{Y}_{\text{cand}}$).
+\end{itemize}
+
+The full benchmark contains 154 triplets (462 instances) across 11 fallacy classes and 52 domains. For unified 8-class evaluation alongside CoCoLoFa and Scheme Foils, we evaluate on the 8-class subset (\texttt{triplets\_cocolofa8}), comprising \textbf{112 triplets} (336 instances; 14 triplets per class across 45 domains), split into two subsets: \texttt{original\_v1} (32 triplets, 96 instances) created during initial prototyping, and \texttt{blind\_v2} (80 triplets, 240 instances) constructed under a strict anti-leakage protocol.
+
+Specifically, \texttt{blind\_v2} was authored in an isolated session with zero access to VBC's prompts, critical questions, or \texttt{original\_v1}. Each class mixes 7 monologues and 3 short dialogues across diverse everyday domains (e.g., fisheries, theater arts, municipal planning, clinical testing). To prevent models from exploiting stylistic or length shortcuts, supporting and undermining contexts adopt the same neutral documentary tone, embed decisive evidence between identical neutral framing sentences, and are closely length-matched (mean 57.3 vs.\ 58.6 words in \texttt{blind\_v2}, maximum pairwise gap $\le 11$ words; overall 8-class averages 32.7 words per argument and 50.6 vs.\ 51.2 words per supporting vs.\ undermining context).
 
 \section{Experiments and Results}
 \label{sec:experiments}
