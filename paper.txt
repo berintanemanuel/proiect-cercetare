@@ -5,4 +5,13 @@ Our method first detects the underlying argumentation scheme using a fine-tuned 
 In addition, we test the impact of context availability in fallacy detection with a new dataset of argument triplets, named Context Triplets, pairing each bare argument with supporting and undermining context.
 We evaluate our approach on this new dataset as well as two other publicly available datasets, CoCoLoFa and Scheme Foils, with two open-weight LLMs from the Qwen and LLaMA series.
 Our evaluation shows that our method provides a significant improvement in the recognition of valid reasoning, while also improving overall classification compared to standard zero-shot and chain-of-thought (CoT) methods,
-reducing false positive rates by up to 60.2 percentage points relative to zero-shot baselines, and up to 33.7 percentage points relative to CoT baselines on CoCoLoFa, and by up to 83.9 and 43.3 percentage points, respectively, on Context Triplets.  
+reducing false positive rates by up to 60.2 percentage points relative to zero-shot baselines, and up to 33.7 percentage points relative to CoT baselines on CoCoLoFa, and by up to 83.9 and 43.3 percentage points, respectively, on Context Triplets.
+
+2. Introduction
+- what is a logical fallacy + an example
+- deafeasible arguments and the importance of context
+- recent findings on llms detecting structure rather than reasoning.
+- summary of what i did: an insight into my idea - splitting the process into identification and verification and comparing detection with no context, supporting context and undermining context
+
+Logical fallacies are arguments that use incorrect reasoning. For example, the phrase "Either you support the creation of this new park, or you don't want children playing outside!" is an example of a False Dilemma, as it presents the two ideas "not supporting the new park" and "wanting children to play outside" as mutually exclusive, while a reasonable person may sustain both ideas.
+Logical fallacy detection aims to detect these fallacies in a given text, and while much work has been done on the subject, recent research work has shown that LLMs are highly prone to overflagging valid arguments as fallacious, as they seem to predict based on sentece structure rather than actual reasoning, causing a significant difference on performance between in-distribution and out-distribution data.
