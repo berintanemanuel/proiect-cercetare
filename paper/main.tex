@@ -332,13 +332,20 @@ Four methodological controls support the validity of these conclusions: (1) stri
 
 \section{Conclusion}
 \label{sec:conclusion}
-% TODO: Summary of findings and future work.
+
+We introduced \textbf{Verify-Before-Classify (VBC)}, a two-step framework that addresses surface-shortcut bias in logical fallacy detection by separating context-blind argumentation scheme routing from context-grounded critical-question verification. Combined with a fine-tuned, confidence-gated DeBERTa router (\texttt{Hybrid\_VBC}), our approach operationalizes Walton's defeasible argumentation schemes inside a multi-class classifier using an inspectable symbolic decision rule. To evaluate context sensitivity directly, we also contributed \textbf{Context Triplets}, a counterfactual benchmark pairing identical bare arguments with length-matched supporting and undermining contexts.
+
+Across Context Triplets, CoCoLoFa, and Scheme Foils on two open-weight 8B LLM families (Qwen3-8B and Llama-3.1-8B), \texttt{Hybrid\_VBC} substantially lowers false positive rates on valid arguments and improves overall classification over zero-shot, Chain-of-Thought, and end-to-end LLM VBC baselines, while sharply curbing the out-of-distribution false-positive surge of a pure DeBERTa classifier at just 0.67 LLM calls per item on CoCoLoFa. Our ablation further demonstrates that critical-question verification, not scheme identification alone, drives these gains.
+
+Future work opens four concrete directions: (1) extending VBC to multi-label arguments that combine overlapping schemes or fallacies outside a fixed taxonomy; (2) calibrating Stage~2 verification strictness across LLM backbones (for example, by fine-tuning compact verifiers on critical-question judgments); (3) pairing VBC with retrieval modules for long-form debates where supporting or undermining evidence must first be located; and (4) conducting large-scale human annotation of intermediate critical-question answers to measure per-stage faithfulness directly.
 
 \section*{Limitations}
-% Required unnumbered section in ACL submissions (does not count toward the 8-page limit).
+
+This work has five main limitations. First, VBC currently assumes a closed-world, single-scheme setting (eight evaluated fallacy classes, eleven in the full taxonomy) and maps unrecognized schemes (\texttt{none}) to \texttt{Valid}; compound arguments containing multiple interacting fallacies or out-of-taxonomy reasoning errors are not yet supported. Second, Context Triplets relies on stipulated scenario facts rather than spontaneously occurring debates, and CoCoLoFa comprises crowd-authored, LLM-assisted news comments rather than unfiltered social media discourse. Third, while we verified final predictions across all benchmarks and inspected qualitative traces, we did not collect independent large-scale human annotations for the intermediate Stage~2 critical-question states ($v_1, v_2$). Fourth, our LLM experiments use 4-bit AWQ quantized 8B models, and Stage~2 calibration varies noticeably between Qwen3-8B and Llama-3.1-8B. Finally, all datasets, schemes, and prompts are evaluated exclusively in English.
 
 \section*{Acknowledgments}
-% Optional acknowledgments (does not count toward the 8-page limit).
+
+We thank the Faculty of Mathematics and Computer Science at Babe\c{s}-Bolyai University for guidance and feedback throughout the research project.
 
 \bibliography{custom}
 
@@ -346,6 +353,76 @@ Four methodological controls support the validity of these conclusions: (1) stri
 
 \section{Argumentation Schemes and Critical Questions}
 \label{sec:appendix}
-% TODO: Complete scheme-to-fallacy mapping, critical questions bank, and prompt templates.
+
+Below we list the neutral argumentation scheme descriptions used in Stage~1 and the two critical questions ($q_{i,1}$ primary affirmative warrant; $q_{i,2}$ secondary defeater check) verified in Stage~2 for the eight evaluated CoCoLoFa classes, followed by the three extended classes in our 11-class taxonomy.
+
+\paragraph{1. Appeal to Authority (\texttt{authority\_citation}).}
+\emph{Scheme:} Citing an expert, specialist, institution, or authority figure to support a claim.
+\begin{itemize}[leftmargin=*, itemsep=1pt, topsep=1pt]
+    \item $q_{1,1}$: Does the cited source possess verified, relevant expertise or recognized authority in the specific domain of the claim?
+    \item $q_{1,2}$: Is the cited claim free from disqualifying bias or conflicts of interest, and consistent with supporting evidence or broader consensus in that field?
+\end{itemize}
+
+\paragraph{2. Appeal to Majority (\texttt{popular\_consensus}).}
+\emph{Scheme:} Appealing to what most people do, believe, vote for, or adopt as evidence for a claim.
+\begin{itemize}[leftmargin=*, itemsep=1pt, topsep=1pt]
+    \item $q_{2,1}$: Is the claimed majority view, vote, or widespread adoption substantively established and logically relevant to the type of conclusion being drawn?
+    \item $q_{2,2}$: Does independent factual, practical, or domain-relevant evidence support (or remain consistent with) the conclusion, without counter-evidence that undermines the popular view?
+\end{itemize}
+
+\paragraph{3. False Dilemma (\texttt{disjunctive\_framing}).}
+\emph{Scheme:} Presenting an either-or choice between two options or outcomes.
+\begin{itemize}[leftmargin=*, itemsep=1pt, topsep=1pt]
+    \item $q_{3,1}$: Are the presented options genuinely mutually exclusive and exhaustive under the actual constraints of the situation?
+    \item $q_{3,2}$: Are viable middle-ground compromises, gradations, or additional alternatives genuinely unavailable or ruled out?
+\end{itemize}
+
+\paragraph{4. Hasty Generalization (\texttt{sample\_generalization}).}
+\emph{Scheme:} Drawing a general conclusion about a group, category, or phenomenon based on observed examples or a sample.
+\begin{itemize}[leftmargin=*, itemsep=1pt, topsep=1pt]
+    \item $q_{4,1}$: Is the observed sample or set of cases sufficiently large and broad to support the scope of the generalization?
+    \item $q_{4,2}$: Is the sample representative of the target population, free from selection bias, cherry-picking, or unaddressed counterexamples?
+\end{itemize}
+
+\paragraph{5. Slippery Slope (\texttt{consequence\_chain}).}
+\emph{Scheme:} Predicting that an initial action will trigger a chain of subsequent events leading to an extreme outcome.
+\begin{itemize}[leftmargin=*, itemsep=1pt, topsep=1pt]
+    \item $q_{5,1}$: Is each transition in the predicted chain of consequences supported by a substantiated causal, institutional, or precedential mechanism?
+    \item $q_{5,2}$: Are effective safeguards, limits, or intervening factors that would halt the escalation demonstrably absent or insufficient?
+\end{itemize}
+
+\paragraph{6. Appeal to Nature (\texttt{naturalness\_appeal}).}
+\emph{Scheme:} Arguing that something is good, right, safer, or acceptable because it is natural (or bad/wrong because it is unnatural).
+\begin{itemize}[leftmargin=*, itemsep=1pt, topsep=1pt]
+    \item $q_{9,1}$: Is the claimed advantage, legitimacy, or undesirability of the option backed by substantive functional, empirical, or normative evidence independent of its being labeled ``natural'' or ``unnatural''?
+    \item $q_{9,2}$: Are significant harms, limitations, or downsides of the favored option (as well as relevant merits of the rejected alternative) adequately ruled out or accounted for?
+\end{itemize}
+
+\paragraph{7. Appeal to Tradition (\texttt{tradition\_appeal}).}
+\emph{Scheme:} Arguing that a practice, rule, or belief is right or should be kept because it has traditionally been done or held that way for a long time.
+\begin{itemize}[leftmargin=*, itemsep=1pt, topsep=1pt]
+    \item $q_{10,1}$: Are there substantive, currently applicable functional, institutional, or practical reasons that continue to justify keeping the established practice beyond its age or longevity alone?
+    \item $q_{10,2}$: Does the established practice remain effective under current conditions, without demonstrated harms or superior alternatives that outweigh the costs of changing it?
+\end{itemize}
+
+\paragraph{8. Appeal to Worse Problems (\texttt{relative\_privation}).}
+\emph{Scheme:} Arguing that a complaint or issue should be set aside because a more severe problem exists.
+\begin{itemize}[leftmargin=*, itemsep=1pt, topsep=1pt]
+    \item $q_{11,1}$: Do the two issues genuinely compete for the same limited resources, capacity, or decision-making authority?
+    \item $q_{11,2}$: Does acting on the smaller issue directly delay or impede resolving the more urgent problem, ruling out independent or concurrent handling?
+\end{itemize}
+
+\paragraph{Extended Taxonomy Schemes (Full 11-Class Bank).}
+Our complete codebase and full 154-triplet dataset also define three additional schemes:
+\begin{itemize}[leftmargin=*, itemsep=1pt, topsep=2pt]
+    \item \textbf{False Cause (\texttt{causal\_claim}):} ($q_{6,1}$) substantiated causal mechanism beyond timing or correlation; ($q_{6,2}$) plausible confounders, reverse causation, or coincidence ruled out.
+    \item \textbf{Faulty Analogy (\texttt{analogical\_comparison}):} ($q_{7,1}$) shared structural properties relevant to the conclusion; ($q_{7,2}$) absence of critical disanalogies undermining the transfer.
+    \item \textbf{Ad Hominem (\texttt{speaker\_critique}):} ($q_{8,1}$) evaluation materially depends on speaker credibility rather than independent evidence; ($q_{8,2}$) cited conduct or inconsistency is substantiated and pertinent to the claim.
+\end{itemize}
+
+\section{Target Venue Format Justification}
+\label{sec:venue}
+
+This manuscript follows the official formatting guidelines of the \textbf{Association for Computational Linguistics (ACL)} (\texttt{acl.sty}, 11pt Times, A4 two-column layout, up to 8 pages of main content excluding Limitations, Acknowledgments, References, and Appendices). ACL (together with its sister conferences EMNLP and NAACL) is the premier CORE A* publication venue in Natural Language Processing and computational argumentation, and publishes the core benchmarks and baselines directly built upon in this study, including LOGIC \citep{jin-etal-2022-logical}, MAFALDA \citep{helwe-etal-2024-mafalda}, CoCoLoFa \citep{yeh-etal-2024-cocolofa}, Logical Structure Trees \citep{lei-huang-2024-boosting}, Critical Questions Generation \citep{calvo-figueras-agerri-2024-critical,calvo-figueras-agerri-2025-benchmarking}, goal-aware fallacy prompting \citep{jeong-etal-2025-large}, and counterfactual fallacy debiasing \citep{singh-2026-debiasing}.
 
 \end{document}
