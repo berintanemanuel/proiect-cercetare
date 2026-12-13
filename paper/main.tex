@@ -191,7 +191,115 @@ Specifically, \texttt{blind\_v2} was authored in an isolated session with zero a
 
 \section{Experiments and Results}
 \label{sec:experiments}
-% TODO: Experimental setup, walkthrough example, quantitative results on Context Triplets, CoCoLoFa, Scheme Foils, ablations, and inference cost.
+
+\subsection{Experimental Setup}
+\label{sec:exp-setup}
+
+\paragraph{Benchmarks.}
+We evaluate all methods across three complementary datasets aligned on the eight CoCoLoFa fallacy classes:
+\begin{itemize}[leftmargin=*, itemsep=1pt, topsep=2pt]
+    \item \textbf{Context Triplets (\texttt{triplets\_cocolofa8}, $N=336$):} 112 counterfactual triplets spanning 45 domains (32 \texttt{original\_v1} plus 80 blind-authored \texttt{blind\_v2}), each tested under Bare ($\alpha=1$), Supporting ($\alpha=0$), and Undermining ($\alpha=0$) conditions.
+    \item \textbf{CoCoLoFa Full Held-Out Test (\texttt{cocolofa\_full}, $N=798$):} The complete official test split of \citet{yeh-etal-2024-cocolofa}, containing 481 fallacious comments and 317 non-fallacious (\texttt{Valid}) comments paired with news article excerpts (truncated to 1,500 characters) and parent comments when available ($\alpha=0$).
+    \item \textbf{Scheme Foils (\texttt{scheme\_foils}, $N=655$):} All valid scheme-matched arguments from the CoCoLoFa task release of \citet{singh-etal-2026-fallacy}, retained unfiltered per official protocol with no external context ($\alpha=0$).
+\end{itemize}
+
+\paragraph{Models and Training Configuration.}
+We test two open-weight 8B instruction-tuned LLMs served via vLLM with deterministic greedy decoding ($T=0.0$, maximum 1,024 output tokens): \textbf{Qwen3-8B} (\texttt{Qwen/Qwen3-8B-AWQ}, 4-bit AWQ with thinking mode disabled; \citealp{yang2025qwen3}) and \textbf{Llama-3.1-8B} (\texttt{Meta-Llama-3.1-8B-Instruct-AWQ-INT4}; \citealp{grattafiori2024llama3}). For Stage~1 routing in \texttt{Hybrid\_VBC}, we fine-tune \texttt{DeBERTa-v3-base} strictly on argument text from CoCoLoFa \texttt{train} ($N=5{,}370$, max length 256, 5 epochs, AdamW learning rate $2\times 10^{-5}$, weight decay 0.01, effective batch size 32, standard cross-entropy loss selected on \texttt{dev}, seed 42). On CoCoLoFa \texttt{dev} ($N=1{,}538$), this router reaches 87.4\% Top-1 and 94.4\% Top-2 scheme recall. The confidence gate $\tau = 0.90$ was selected strictly on a stratified development subset (\texttt{cocolofa\_dev\_sample}, $N=520$) before evaluating the locked test split; gating improved dev 8-class Macro-F1 from 68.2\% to 74.2\% and lowered dev valid FPR from 52.5\% to 12.0\% while cutting calls to 0.65 per item.
+
+\paragraph{Baselines and Metrics.}
+We compare six systems under identical prompts and decoding settings: \texttt{ZeroShot} (direct classification), \texttt{CoT} (step-by-step Chain-of-Thought prompting), \texttt{VBC\_Ablated} (LLM Stage~1 routing followed directly by classification without Stage~2 critical questions), \texttt{VBC} (end-to-end LLM Stage~1 and Stage~2), \texttt{Pure\_DeBERTa} (direct argmax from the argument-only DeBERTa classifier, 0 LLM calls), and \texttt{Hybrid\_VBC} (gated DeBERTa Stage~1 with $\tau=0.90$ plus LLM Stage~2).
+
+We report: (1) \textbf{False Positive Rate (FPR)}, the share of non-fallacious items misclassified as a fallacy; (2) \textbf{Context Sensitivity Score (CSS)}, the share of triplets classified as non-fallacious under supporting context and as the exact target fallacy under undermining context; (3) \textbf{Strict Triplet Consistency ($C_{\text{triplet}}$)}, the share of triplets receiving exact fine-grained labels across all three conditions (\texttt{NEC}, \texttt{Valid}, and target fallacy); (4) \textbf{8-Class Macro-F1} over the eight fallacy classes; and (5) \textbf{Overall Accuracy} across all nine coarse classes. We compute 95\% percentile bootstrap confidence intervals ($B=5{,}000$, seed 42) and exact two-sided paired McNemar tests.
+
+\subsection{Results on Context Triplets}
+\label{sec:exp-triplets}
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{Bare FPR} $\downarrow$ & \textbf{Bare NEC} $\uparrow$ & \textbf{Supp FPR} $\downarrow$ & \textbf{Valid FPR} $\downarrow$ & \textbf{CSS} $\uparrow$ & \textbf{$C_{\text{trip}}$} $\uparrow$ & \textbf{Und F1} $\uparrow$ & \textbf{Acc} $\uparrow$ \\
+\midrule
+\multicolumn{9}{@{}l}{\emph{Shared Encoder Baseline (0 LLM calls)}} \\
+\texttt{Pure\_DeBERTa} & 92.0 & 0.0 & 92.0 & 92.0 & 0.0 & 0.0 & 83.8 & 32.7 \\
+\midrule
+\multicolumn{9}{@{}l}{\emph{Backbone: Qwen3-8B-AWQ}} \\
+\texttt{ZeroShot} & 92.0 & 0.0 & 56.2 & 74.1 & 27.7 & 0.0 & 73.9 & 40.8 \\
+\texttt{CoT} & 78.6 & 0.0 & 35.7 & 57.1 & 37.5 & 0.0 & 66.7 & 49.1 \\
+\texttt{VBC\_Ablated} & 99.1 & 0.0 & 92.9 & 96.0 & 4.5 & 0.0 & \textbf{86.2} & 31.2 \\
+\texttt{VBC} & \textbf{10.7} & \textbf{82.1} & 45.5 & 28.1 & 39.3 & 33.0 & 73.3 & 71.4 \\
+\texttt{Hybrid\_VBC} & 13.4 & 73.2 & \textbf{28.6} & \textbf{21.0} & \textbf{51.8} & \textbf{42.9} & 85.3 & \textbf{79.2} \\
+\midrule
+\multicolumn{9}{@{}l}{\emph{Backbone: Llama-3.1-8B-Instruct-AWQ}} \\
+\texttt{ZeroShot} & 94.6 & 0.0 & 82.1 & 88.4 & 8.0 & 0.0 & 65.9 & 28.0 \\
+\texttt{CoT} & 61.6 & 0.0 & 33.9 & 47.8 & 28.6 & 0.0 & 55.7 & 50.3 \\
+\texttt{VBC\_Ablated} & 100.0 & 0.0 & 98.2 & 99.1 & 0.0 & 0.0 & \textbf{82.6} & 28.3 \\
+\texttt{VBC} & \textbf{0.0} & \textbf{91.1} & \textbf{6.2} & \textbf{3.1} & 50.0 & 49.1 & 59.3 & 82.4 \\
+\texttt{Hybrid\_VBC} & \textbf{0.0} & 87.5 & 8.9 & 4.5 & \textbf{54.5} & \textbf{53.6} & 64.6 & \textbf{83.3} \\
+\bottomrule
+\end{tabular}
+\caption{Performance (\%) on Context Triplets (\texttt{triplets\_cocolofa8}, $N=336$, 112 triplets). Valid FPR averages Bare and Supporting conditions; Und F1 is 8-class Macro-F1 on undermining items; best results per backbone are bolded.}
+\label{tab:triplets}
+\end{table*}
+
+Table~\ref{tab:triplets} shows that single-step baselines heavily over-flag valid arguments even when supporting context justifies the reasoning. While \texttt{CoT} reduces false alarms compared to \texttt{ZeroShot}, both struggle to flip predictions reliably across counterfactual contexts, and \texttt{Pure\_DeBERTa} is completely insensitive to context because it reads only the argument text.
+
+By contrast, \texttt{Hybrid\_VBC} yields substantial improvements on both backbones, achieving the highest overall accuracy, context sensitivity (CSS), and strict triplet consistency ($C_{\text{trip}}$), while cutting Valid FPR by 36 to 84 percentage points relative to \texttt{ZeroShot} and \texttt{CoT}. Crucially, these gains hold on the blind-authored \texttt{blind\_v2} subset ($N=240$, 80 triplets), where \texttt{Hybrid\_VBC} reaches 79.2\% accuracy on Qwen3-8B and 81.2\% on Llama-3.1-8B (50.0\% CSS on both), significantly outperforming all baselines on accuracy and valid non-FP rate (exact McNemar $p < 10^{-11}$; also beating end-to-end \texttt{VBC} on Qwen3-8B, $p = 1.43 \times 10^{-5}$).
+
+The \texttt{VBC\_Ablated} row isolates why Stage~2 matters: removing critical-question verification pushes Valid FPR above 96\% and collapses CSS to near zero on both models. Naming a candidate argumentation scheme in Stage~1 primes the LLM toward predicting the corresponding fallacy unless Stage~2 forces contextual verification.
+
+\paragraph{Illustrative Walkthrough.}
+To see this mechanism in action, consider blind triplet \texttt{t139} (fisheries domain), where a speaker defends keeping century-old wooden lobster traps rather than switching to steel pots. Triggered by the phrase ``for over a century,'' every baseline (\texttt{ZeroShot}, \texttt{CoT}, \texttt{VBC\_Ablated}, and \texttt{Pure\_DeBERTa}) labels all three conditions as \emph{Appeal to Tradition}. In \texttt{Hybrid\_VBC} (Qwen3-8B), Stage~1 routes all three identically to $(\texttt{tradition\_appeal}, \texttt{naturalness\_appeal})$. Stage~2 then selects \texttt{tradition\_appeal} and checks $q_{10,1}$ and $q_{10,2}$: both are \texttt{Not Mentioned} on the bare claim ($\rightarrow \texttt{NEC}$), both are \texttt{Satisfied} when supporting marine studies show biodegradable wooden traps prevent ghost fishing ($\rightarrow \texttt{Valid}$), and both are \texttt{Violated} when undermining studies show wooden traps splinter while safer coated traps outperform them ($\rightarrow$ \emph{Appeal to Tradition}).
+
+\subsection{Results on CoCoLoFa and Scheme Foils}
+\label{sec:exp-external}
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+& \multicolumn{4}{c}{\textbf{CoCoLoFa Full Test ($N=798$)}} & \multicolumn{2}{c}{\textbf{Scheme Foils ($N=655$)}} & \multicolumn{2}{c}{\textbf{Cost (CoCoLoFa)}} \\
+\cmidrule(lr){2-5} \cmidrule(lr){6-7} \cmidrule(lr){8-9}
+\textbf{Model} & \textbf{8-Cls F1} $\uparrow$ & \textbf{Acc} $\uparrow$ & \textbf{Valid FPR} $\downarrow$ & \textbf{Rec} $\uparrow$ & \textbf{Foil FPR} $\downarrow$ & \textbf{$\Delta$FPR} & \textbf{Calls/it} & \textbf{Tok/it} \\
+\midrule
+\multicolumn{9}{@{}l}{\emph{Shared Supervised Encoder Baseline}} \\
+\texttt{Pure\_DeBERTa} & 81.8 & 82.6 & 13.2 & 79.8 & 63.8 & +50.6 & 0.00 & 0 \\
+\midrule
+\multicolumn{9}{@{}l}{\emph{Backbone: Qwen3-8B-AWQ}} \\
+\texttt{ZeroShot} & 52.2 & 43.1 & 73.5 & 54.5 & 34.4 & -39.1 & 1.00 & 619 \\
+\texttt{CoT} & 53.0 & 58.1 & 30.3 & 50.5 & \textbf{25.2} & -5.1 & 1.00 & 762 \\
+\texttt{VBC\_Ablated} & 58.1 & 46.1 & 94.0 & \textbf{72.6} & 77.7 & -16.3 & 2.00 & 1,255 \\
+\texttt{VBC} & 57.2 & 52.3 & 64.4 & 63.2 & 73.1 & +8.8 & 2.00 & 1,938 \\
+\texttt{Hybrid\_VBC} & \textbf{70.9} & \textbf{74.3} & \textbf{18.6} & 69.6 & 42.9 & +24.3 & \textbf{0.67} & 927 \\
+\midrule
+\multicolumn{9}{@{}l}{\emph{Backbone: Llama-3.1-8B-Instruct-AWQ}} \\
+\texttt{ZeroShot} & 45.0 & 37.3 & 76.0 & 49.5 & 60.3 & -15.7 & 1.00 & 635 \\
+\texttt{CoT} & 41.6 & 42.4 & 49.5 & 40.1 & 34.5 & -15.0 & 1.00 & 898 \\
+\texttt{VBC\_Ablated} & \textbf{55.4} & 41.1 & 99.4 & \textbf{67.8} & 97.1 & -2.3 & 2.00 & 1,306 \\
+\texttt{VBC} & 35.8 & 32.1 & 72.6 & 35.1 & 26.1 & -46.5 & 2.00 & 2,032 \\
+\texttt{Hybrid\_VBC} & 49.8 & \textbf{57.5} & \textbf{15.8} & 39.9 & \textbf{8.4} & -7.4 & \textbf{0.67} & 957 \\
+\bottomrule
+\end{tabular}
+\caption{Performance (\%) and inference cost on CoCoLoFa full held-out test ($N=798$: 481 fallacies, 317 valid) and Scheme Foils ($N=655$ valid items). $\Delta$FPR is Scheme Foils FPR minus native CoCoLoFa Valid FPR (percentage points). Best LLM-based results per backbone are bolded.}
+\label{tab:external}
+\end{table*}
+
+Table~\ref{tab:external} compares all models on external benchmarks and inference cost.
+
+\paragraph{CoCoLoFa Held-Out Test.}
+On both LLM backbones, \texttt{Hybrid\_VBC} significantly outperforms all LLM baselines (\texttt{ZeroShot}, \texttt{CoT}, \texttt{VBC\_Ablated}, and end-to-end \texttt{VBC}) in overall accuracy and native Valid FPR (exact McNemar $p < 10^{-3}$ on valid non-FP rate and $p < 10^{-8}$ on accuracy). Delegating Stage~1 to DeBERTa proves critical on noisy, multi-sentence news comments: end-to-end LLM routing (\texttt{VBC}) frequently misidentifies candidate schemes, whereas hybrid routing recovers over 20 accuracy points on both backbones while sharply reducing false alarms.
+
+\paragraph{Scheme Foils and OOD Robustness.}
+Confirming \citet{singh-etal-2026-fallacy}, \texttt{Pure\_DeBERTa} dominates in-distribution on CoCoLoFa yet suffers a severe +50.6 pp false-positive surge on Scheme Foils. Pairing the same encoder with Stage~2 LLM verification in \texttt{Hybrid\_VBC} dramatically mitigates this failure on both backbones (exact McNemar $p < 10^{-19}$ vs.\ \texttt{Pure\_DeBERTa}). On Llama-3.1-8B, \texttt{Hybrid\_VBC} achieves the lowest Scheme Foils FPR of any evaluated system, far below \texttt{CoT} and \texttt{ZeroShot}. On Qwen3-8B, \texttt{Hybrid\_VBC} still cuts \texttt{Pure\_DeBERTa}'s foil errors by roughly a third, though \texttt{CoT} and \texttt{ZeroShot} achieve lower Foil FPR; we diagnose this backbone asymmetry in Section~\ref{sec:discussion}.
+
+\paragraph{Inference Efficiency.}
+With the dev-tuned confidence gate ($\tau=0.90$), \texttt{Hybrid\_VBC} skips Stage~2 on roughly one-third of CoCoLoFa items (and a quarter of Scheme Foils), cutting LLM calls by two-thirds and total tokens by over half compared to end-to-end \texttt{VBC}, while staying close to single-step \texttt{CoT} in total token budget.
 
 \section{Discussion and Error Analysis}
 \label{sec:discussion}
