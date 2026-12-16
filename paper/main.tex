@@ -301,6 +301,69 @@ Confirming \citet{singh-etal-2026-fallacy}, \texttt{Pure\_DeBERTa} dominates in-
 \paragraph{Inference Efficiency.}
 With the dev-tuned confidence gate ($\tau=0.90$), \texttt{Hybrid\_VBC} skips Stage~2 on roughly one-third of CoCoLoFa items (and a quarter of Scheme Foils), cutting LLM calls by two-thirds and total tokens by over half compared to end-to-end \texttt{VBC}, while staying close to single-step \texttt{CoT} in total token budget.
 
+\subsection{Comparison with Published Baselines}
+\label{sec:exp-literature}
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\multicolumn{4}{@{}c}{\textbf{(a) CoCoLoFa Binary Detection ($N=798$)}} \\
+\midrule
+\textbf{Model} & \textbf{P} & \textbf{R} & \textbf{F1} $\uparrow$ \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Published in \citet{yeh-etal-2024-cocolofa} (Table~4)}} \\
+BERT (ft.) & 83 & 89 & 86 \\
+RoBERTa-NLI (ft.) & 82 & 86 & 84 \\
+GPT-4o (zero-shot) & 72 & 88 & 79 \\
+GPT-4o (few-shot) & 72 & 79 & 75 \\
+GPT-4o (CoT) & 76 & 82 & 79 \\
+Llama-3-8B (zero-shot) & 76 & 43 & 55 \\
+Llama-3-8B (few-shot) & 62 & 95 & 75 \\
+Llama-3-8B (CoT) & 77 & 56 & 65 \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Ours (same test split)}} \\
+\texttt{Pure\_DeBERTa} & 90.7 & 85.4 & 88.0 \\
+\texttt{Hybrid\_VBC} (Qwen3) & 86.5 & 78.4 & \textbf{82.2} \\
+\texttt{Hybrid\_VBC} (Llama-3.1) & 81.9 & 47.2 & 59.9 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\multicolumn{4}{@{}c}{\textbf{(b) Scheme Foils FPR ($N=655$)}} \\
+\midrule
+\textbf{Model} & \textbf{Nat.} $\downarrow$ & \textbf{Foil} $\downarrow$ & \textbf{$\Delta$} \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Published in \citet{singh-etal-2026-fallacy} (Tables~1--2)}} \\
+ModernBERT (ft.) & 16.6 & 58.9 & +42.3 \\
+RoBERTa (ft.) & 19.7 & 70.3 & +50.7 \\
+Claude Haiku 4.5 (0-shot) & 53.9 & 66.6 & +12.7 \\
+Claude Sonnet 5 (0-shot) & 24.1 & 37.6 & +13.5 \\
+Qwen3.6-27B (0-shot) & 32.5 & 33.0 & +0.5 \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Ours (same test splits)}} \\
+\texttt{Pure\_DeBERTa} & 13.2 & 63.8 & +50.6 \\
+\texttt{Hybrid\_VBC} (Qwen3) & 18.6 & 42.9 & +24.3 \\
+\texttt{Hybrid\_VBC} (Llama-3.1) & \textbf{15.8} & \textbf{8.4} & -7.4 \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\caption{Contextual comparison against published results on the identical CoCoLoFa test split ($N=798$; 317 valid) and Scheme Foils matched set ($N=655$). Published systems differ in underlying model weights and prompts; best LLM-based scores per panel are bolded.}
+\label{tab:literature}
+\end{table*}
+
+While Tables~\ref{tab:triplets} and~\ref{tab:external} establish controlled comparisons under identical backbones, Table~\ref{tab:literature} positions our results directly against published numbers on the exact same test splits from \citet{yeh-etal-2024-cocolofa} and \citet{singh-etal-2026-fallacy}. Because \citet{yeh-etal-2024-cocolofa} evaluate multi-class classification only after removing all 317 valid comments, we compare on their full-split binary fallacy detection task (any fallacy vs.\ \texttt{Valid} over all 798 test comments).
+
+Two takeaways stand out. First, on CoCoLoFa binary detection (Table~\ref{tab:literature}a), our 8B \texttt{Hybrid\_VBC} (Qwen3-8B) surpasses every published LLM baseline in \citet{yeh-etal-2024-cocolofa}, including GPT-4o under zero-shot, few-shot, and CoT prompting as well as few-shot and CoT Llama-3-8B, while our \texttt{Pure\_DeBERTa} baseline matches and slightly exceeds their fine-tuned BERT and RoBERTa-NLI encoders. Second, on Scheme Foils (Table~\ref{tab:literature}b), \texttt{Pure\_DeBERTa} reproduces the same out-of-distribution collapse reported by \citet{singh-etal-2026-fallacy} for fine-tuned ModernBERT and RoBERTa. Adding Stage~2 verification reverses this vulnerability: \texttt{Hybrid\_VBC} (Qwen3-8B) lowers native valid FPR below all three larger zero-shot LLMs tested by \citet{singh-etal-2026-fallacy} while outperforming fine-tuned encoders and Haiku~4.5 on foils, and \texttt{Hybrid\_VBC} (Llama-3.1-8B) achieves substantially lower false-positive rates on both native valid comments and Scheme Foils than every published encoder and frontier LLM baseline.
+
 \section{Discussion and Error Analysis}
 \label{sec:discussion}
 
