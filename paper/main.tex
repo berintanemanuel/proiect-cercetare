@@ -38,7 +38,7 @@
 \maketitle
 
 \begin{abstract}
-Large Language Models (LLMs) have improved in many NLP tasks, but detecting and classifying logical fallacies remains challenging. In particular, LLMs rely heavily on surface cues and frequently misclassify valid arguments as fallacious, even when surrounding context justifies the reasoning. To address this limitation, we introduce \textbf{Verify-Before-Classify (VBC)}, a two-step framework grounded in Walton's argumentation schemes. Our method first detects the underlying argumentation scheme using a fine-tuned DeBERTa model, and then evaluates two scheme-specific verifying questions to determine the validity of the argument before assigning a fallacy label. In addition, we test the impact of context availability in fallacy detection with a new dataset of argument triplets, named \textbf{Context Triplets}, pairing each bare argument with supporting and undermining context. We evaluate our approach on this new dataset as well as two other publicly available datasets, CoCoLoFa and Scheme Foils, with two open-weight LLMs from the Qwen and LLaMA series. Our evaluation shows that our method provides a significant improvement in the recognition of valid reasoning, while also improving overall classification compared to standard zero-shot and Chain-of-Thought (CoT) methods, reducing false positive rates by up to 60.2 percentage points relative to zero-shot baselines and up to 33.7 percentage points relative to CoT baselines on CoCoLoFa, and by up to 83.9 and 43.3 percentage points, respectively, on Context Triplets.
+Large Language Models (LLMs) have improved in many NLP tasks, but detecting and classifying logical fallacies remains challenging. In particular, LLMs rely heavily on surface cues and frequently misclassify valid arguments as fallacious, even when surrounding context justifies the reasoning. To address this limitation, we introduce \textbf{Verify-Before-Classify (VBC)}, a two-step framework grounded in Walton's argumentation schemes. Our method first detects the underlying argumentation scheme using a fine-tuned DeBERTa model, and then evaluates two scheme-specific verifying questions to determine the validity of the argument before assigning a fallacy label. In addition, we test the impact of context availability in fallacy detection with a new dataset of argument triplets, named \textbf{Context Triplets}, pairing each bare argument with supporting and undermining context. We evaluate our approach on this new dataset as well as two other publicly available datasets, CoCoLoFa and Scheme Foils, with two open-weight LLMs from the Qwen and LLaMA series. Compared to zero-shot and Chain-of-Thought baselines, VBC improves both valid-argument recognition and overall classification, cutting false positive rates by up to 60.2 and 33.7 percentage points on CoCoLoFa, and 83.9 and 43.3 on Context Triplets.
 \end{abstract}
 
 % Research classification required by Lab 9--12 guidelines (comment out for standard ACL submission)
@@ -147,7 +147,7 @@ Stage~1 receives \emph{only} the argument $a$, preventing context leakage into s
 \end{enumerate}
 
 \paragraph{Stage 2: Reconstruction and Critical-Question Verification.}
-Given $(a, c)$ and $S_\tau(a) = (p_1, p_2)$, a single structured JSON LLM call executes three sequential operations:
+Given $(a, c)$ and $S_\tau(a) = (p_1, p_2)$, a single structured JSON LLM call (full prompts in Appendix~\ref{sec:prompts}) executes three sequential operations:
 \begin{enumerate}[leftmargin=*, itemsep=1pt, topsep=2pt]
     \item \emph{Inference Reconstruction:} Extracts the author's own premise and conclusion, separating claims asserted by the author from views merely quoted, questioned, or criticized.
     \item \emph{Scheme Instantiation Selection:} Chooses the single candidate $p^* \in \{p_1, p_2, \text{none}\}$ actually instantiated by that premise-to-conclusion link, filtering out idioms (e.g., ``it is only natural to be suspicious'') and forced runner-up guesses.
@@ -484,6 +484,32 @@ Our complete codebase and full 154-triplet dataset also define three additional 
     \item \textbf{False Cause (\texttt{causal\_claim}):} ($q_{6,1}$) substantiated causal mechanism beyond timing or correlation; ($q_{6,2}$) plausible confounders, reverse causation, or coincidence ruled out.
     \item \textbf{Faulty Analogy (\texttt{analogical\_comparison}):} ($q_{7,1}$) shared structural properties relevant to the conclusion; ($q_{7,2}$) absence of critical disanalogies undermining the transfer.
     \item \textbf{Ad Hominem (\texttt{speaker\_critique}):} ($q_{8,1}$) evaluation materially depends on speaker credibility rather than independent evidence; ($q_{8,2}$) cited conduct or inconsistency is substantiated and pertinent to the claim.
+\end{itemize}
+
+\section{Prompt Templates}
+\label{sec:prompts}
+
+For reproducibility, we provide the exact system prompts and structured user prompt templates used across VBC stages and LLM baselines (\texttt{src/classifiers.py}). All models receive deterministic greedy decoding ($T=0.0$) and return strict JSON.
+
+\paragraph{VBC Stage 1 (LLM Top-2 Scheme Routing).}
+\textbf{System Prompt:} \emph{``You are an argumentation analyst. Identify the two closest general reasoning structures used by the target Argument's author to support their own claim. Do NOT judge whether the argument is valid or flawed yet. Respond strictly in JSON.''}\\
+\textbf{User Template:} Lists only the allowed neutral scheme descriptions (Appendix~\ref{sec:appendix}) and the argument text $a$ (context omitted), instructing the model to select distinct \texttt{primary\_scheme} and \texttt{secondary\_scheme} IDs used by the author (not patterns merely quoted, questioned, or criticized) and return \texttt{\{"primary\_scheme", "secondary\_scheme", "rationale"\}}.
+
+\paragraph{VBC Stage 2 (Reconstruction and Critical-Question Verification).}
+\textbf{System Prompt:} \emph{``You are a careful informal-logic analyst and argument verifier. First reconstruct the target Argument author's own premise and conclusion, then determine which candidate argumentation scheme (if any) is actually instantiated by that premise-to-conclusion link, and finally verify only that instantiated scheme's critical questions strictly against concrete evidence. Respond strictly in JSON.''}\\
+\textbf{User Template:} Supplies the top-2 candidate schemes $S_\tau(a)$ with their descriptions and critical questions, followed by the argument $a$ and context $c$ (or \texttt{[No additional context provided]}), and specifies three operations returning \texttt{\{"author\_premise", "author\_conclusion", "instantiated\_scheme", "verifications"\}}:
+\begin{itemize}[leftmargin=*, itemsep=1pt, topsep=1pt]
+    \item \textbf{Operation 1:} Reconstruct \texttt{author\_premise} (grounds offered by the author, or \texttt{""} if none) and \texttt{author\_conclusion} (claim drawn by the author).
+    \item \textbf{Operation 2:} Select the single scheme in $S_\tau(a)$ instantiated by the author's premise-to-conclusion link, or \texttt{"none"} if the author only reports, questions, or refutes another's reasoning or relies on no candidate scheme.
+    \item \textbf{Operation 3:} If \texttt{instantiated\_scheme} $\neq$ \texttt{"none"}, score its two critical questions as \texttt{Satisfied} (concrete substantiation confirms the requirement; merely asserting the scheme's premise does not suffice), \texttt{Violated}, or \texttt{Not Mentioned}. Under $\alpha = 1$ (bare claims), \texttt{Violated} applies only to explicit self-contradictions in $a$, and \texttt{Not Mentioned} abstains when outside facts are absent. Under $\alpha = 0$ (context provided or self-contained benchmarks), \texttt{Violated} covers both explicit contradiction and relying on the scheme without concrete substantiation (unmet burden of proof).
+\end{itemize}
+
+\paragraph{Baseline Prompts (\texttt{ZeroShot}, \texttt{CoT}, and \texttt{VBC\_Ablated}).}
+All baselines receive $(a, c)$ and the same candidate label list $\mathcal{Y}_{\text{cand}} \cup \{\texttt{"Valid"}\}$:
+\begin{itemize}[leftmargin=*, itemsep=1pt, topsep=1pt]
+    \item \textbf{\texttt{ZeroShot} System Prompt:} \emph{``You are an expert in informal logic and argument evaluation. Respond strictly with a valid JSON object.''} Requests \texttt{\{"predicted\_label", "explanation"\}}.
+    \item \textbf{\texttt{CoT} System Prompt:} \emph{``You are an expert in informal logic. Reason step-by-step about the argument's premises, conclusion, and context before choosing a label. Respond strictly in JSON.''} Requests \texttt{\{"reasoning", "predicted\_label"\}}.
+    \item \textbf{\texttt{VBC\_Ablated} Stage 3 System Prompt:} \emph{``You are an expert in informal logic. Given the argument, its context, and the detected reasoning schemes, classify the argument. Respond strictly in JSON.''} Passes Stage~1's $(p_1, p_2)$ without critical questions and requests \texttt{\{"predicted\_label", "explanation"\}}.
 \end{itemize}
 
 \section{Target Venue Format Justification}
