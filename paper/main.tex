@@ -24,7 +24,7 @@
 \usepackage{enumitem}
 
 % Ensure enough room for the two-line title and affiliation block (>= 5cm per ACL rules)
-\setlength\titlebox{5.5cm}
+\setlength\titlebox{5.0cm}
 
 \title{Verify-Before-Classify: Context-Aware Logical Fallacy Detection via Argumentation Schemes and Critical Questions}
 
@@ -42,101 +42,99 @@ Large Language Models (LLMs) have improved in many NLP tasks, but detecting and 
 \end{abstract}
 
 % Research classification required by Lab 9--12 guidelines (comment out for standard ACL submission)
-\vspace{4pt}
+\vspace{3pt}
 {\small
-\noindent\textbf{ACM CCS (2012):} Computing methodologies $\rightarrow$ Artificial intelligence $\rightarrow$ Natural language processing (Discourse, dialogue and pragmatics); Knowledge representation and reasoning.\\
+\noindent\textbf{ACM CCS (2012):} Computing methodologies $\rightarrow$ Artificial intelligence $\rightarrow$ Natural language processing; Knowledge representation and reasoning.\\
 \noindent\textbf{AMS MSC (2020):} 68T50 (Natural language processing), 68T27 (Logic in artificial intelligence).
 }
 
 \section{Introduction}
 \label{sec:intro}
 
-Logical fallacies are arguments built on flawed or unjustified reasoning that can nevertheless appear persuasive in everyday discourse. For example, the statement \emph{``Either you support the creation of this new park, or you don't want children playing outside!''} commits a \emph{False Dilemma}: it frames ``not supporting the new park'' and ``wanting children to play outside'' as mutually exclusive, even though a reasonable person could hold both views (for instance, by favoring a different location or safer playground upgrades). Automatically detecting and classifying such fallacies is an important problem in Natural Language Processing (NLP), with direct applications in misinformation analysis, media literacy, automated moderation, and argument mining \citep{jin-etal-2022-logical,helwe-etal-2024-mafalda}.
+Logical fallacies are arguments built on flawed or unjustified reasoning that can nevertheless appear persuasive in everyday discourse. For example, \emph{``Either you support the creation of this new park, or you don't want children playing outside!''} commits a \emph{False Dilemma}: it presents ``not supporting the new park'' and ``wanting children to play outside'' as mutually exclusive, even though a reasonable person could hold both views (for instance, by preferring a different location or safer playground upgrades). Automatically detecting and classifying such fallacies is an important NLP problem with direct applications in misinformation analysis, media literacy, content moderation, and argument mining \citep{jin-etal-2022-logical,helwe-etal-2024-mafalda}.
 
-However, determining whether an informal argument is fallacious is rarely possible from an isolated sentence alone. In argumentation theory, everyday reasoning patterns, such as citing an expert, appealing to consensus, or invoking tradition, are modeled as \textbf{defeasible argumentation schemes} \citep{walton2008argumentation}. Unlike deductive proofs, a defeasible argument is presumptively reasonable only insofar as its underlying conditions hold in context, and it can be \emph{defeated} when new contextual information undermines those conditions. For instance, appealing to a long-standing practice can be a legitimate argument if surrounding context shows the practice addresses concrete safety or operational constraints, yet the exact same statement becomes a fallacious \emph{Appeal to Tradition} if context reveals the practice is outdated and harmful. Valid fallacy detection therefore requires evaluating an argument's reasoning relative to its context.
+However, determining whether an informal argument is fallacious is rarely possible from an isolated sentence alone. In argumentation theory, everyday reasoning patterns, such as citing an expert, appealing to consensus, or invoking tradition, are modeled as \textbf{defeasible argumentation schemes} \citep{walton2008argumentation}. Unlike deductive proofs, a defeasible argument is presumptively reasonable only insofar as its underlying conditions hold in context, and it can be \emph{defeated} when new contextual information undermines those conditions. For instance, appealing to a long-standing practice can be legitimate if context shows it addresses concrete safety or operational constraints, yet the exact same statement becomes a fallacious \emph{Appeal to Tradition} if context reveals the practice is outdated and harmful. Valid fallacy detection therefore requires evaluating an argument relative to its context.
 
-Despite rapid progress in Large Language Models (LLMs) and fine-tuned transformer encoders, recent work reveals a fundamental limitation in current fallacy detectors: they tend to recognize surface phrasing and structural argumentation schemes rather than genuine logical invalidity \citep{singh-etal-2026-fallacy}. Many widely used benchmarks consist of isolated sentences where nearly every example is fallacious \citep{jin-etal-2022-logical}, encouraging models to treat lexical or structural cues (e.g., mentioning an expert or a majority) as sufficient evidence of a fallacy. Even when context is provided, as in news comment benchmarks such as CoCoLoFa \citep{yeh-etal-2024-cocolofa}, single-step classifiers frequently over-flag valid arguments as fallacious. Moreover, fine-tuned encoders that achieve high accuracy in-distribution suffer sharp drops out-of-distribution when presented with valid arguments that reuse the same surface schemes (so-called \emph{Scheme Foils}; \citealp{singh-etal-2026-fallacy}), revealing a gap between pattern matching and actual reasoning verification.
+Despite rapid progress in LLMs and fine-tuned encoders, recent studies reveal a core weakness in current fallacy detectors: they tend to recognize surface phrasing and structural argumentation schemes rather than genuine logical invalidity \citep{singh-etal-2026-fallacy}. Widely used benchmarks often contain isolated sentences where nearly every example is fallacious \citep{jin-etal-2022-logical}, encouraging models to treat lexical cues (e.g., citing an expert or a majority) as sufficient evidence of a fallacy. Even when article context is available, as in CoCoLoFa \citep{yeh-etal-2024-cocolofa}, single-step classifiers frequently over-flag valid arguments. Moreover, fine-tuned encoders that achieve high accuracy in-distribution suffer sharp false-positive spikes out-of-distribution on valid arguments reusing the same schemes (\emph{Scheme Foils}; \citealp{singh-etal-2026-fallacy}).
 
-To address this gap, we introduce \textbf{Verify-Before-Classify (VBC)}, a two-step framework grounded in Walton's argumentation schemes and their associated critical questions. Rather than asking a model to jump directly from text to a fallacy label, VBC explicitly decouples \emph{scheme identification} from \emph{validity verification}: first, a fine-tuned DeBERTa model identifies the underlying neutral argumentation scheme present in the argument; second, an LLM evaluates two scheme-specific critical questions against the accompanying context to check whether the argument's inferential warrant is satisfied or violated before assigning a fallacy label (or abstaining when no context is available). While prior work has explored generating critical questions as a diagnostic task \citep{calvo-figueras-agerri-2024-critical}, VBC operationalizes them directly inside a context-aware multi-class fallacy classification pipeline. In parallel, to systematically measure how sensitive fallacy detectors are to context, we construct \textbf{Context Triplets}, a controlled diagnostic benchmark in which each bare argument is paired with both a \emph{supporting} context (making the reasoning valid) and an \emph{undermining} context (making it fallacious).
+To address this gap, we introduce \textbf{Verify-Before-Classify (VBC)}, a two-step framework grounded in Walton's argumentation schemes and critical questions. Rather than mapping text directly to a fallacy label, VBC separates \emph{scheme identification} from \emph{validity verification}: a fine-tuned DeBERTa router first identifies candidate neutral schemes from the argument alone, and an LLM then evaluates two scheme-specific critical questions against the context before a deterministic rule assigns a label (or abstains when context is absent). Unlike prior work that generates critical questions only as a standalone task \citep{calvo-figueras-agerri-2024-critical}, VBC operationalizes them directly inside a multi-class fallacy classifier. In parallel, to measure context sensitivity directly, we construct \textbf{Context Triplets}, pairing identical bare arguments with both \emph{supporting} and \emph{undermining} contexts.
 
-Through this study, we aim to answer three research questions:
-\begin{itemize}[leftmargin=*, itemsep=2pt, topsep=3pt]
-    \item \textbf{RQ1:} To what extent do standard LLM prompting methods (zero-shot and Chain-of-Thought) and fine-tuned encoders over-flag valid arguments that share surface cues with fallacies, and how sensitive are they to supporting versus undermining context?
-    \item \textbf{RQ2:} Does decoupling argumentation scheme detection from context-grounded critical-question verification (VBC) significantly reduce false positive rates on valid arguments while improving overall multi-class classification across both controlled and real-world benchmarks?
-    \item \textbf{RQ3:} How essential is the explicit critical-question verification step compared to scheme identification alone, and how does delegating Step~1 to a fine-tuned DeBERTa router compare against an end-to-end LLM pipeline in terms of accuracy and inference efficiency?
+Through this study, we answer three research questions:
+\begin{itemize}[leftmargin=*, itemsep=1pt, topsep=2pt]
+    \item \textbf{RQ1:} To what extent do zero-shot/CoT LLMs and fine-tuned encoders over-flag valid arguments sharing surface cues with fallacies, and how sensitive are they to supporting versus undermining context?
+    \item \textbf{RQ2:} Does decoupling scheme detection from critical-question verification (VBC) significantly cut false positives on valid arguments while improving overall classification across controlled and external benchmarks?
+    \item \textbf{RQ3:} How essential is explicit Stage~2 verification compared to scheme identification alone, and how does hybrid DeBERTa routing compare against an end-to-end LLM pipeline in accuracy and cost?
 \end{itemize}
 
 Our main contributions are threefold:
-\begin{enumerate}[leftmargin=*, itemsep=2pt, topsep=3pt]
-    \item \textbf{The Verify-Before-Classify (VBC) framework}, a modular two-step approach that combines lightweight scheme detection (via DeBERTa) with Waltonian critical-question verification to separate surface scheme recognition from fallacy judgment.
-    \item \textbf{The Context Triplets benchmark}, a controlled dataset of 112 argument triplets (336 instances across 8 fallacy classes) designed to isolate context sensitivity by pairing identical bare arguments with supporting and undermining contexts.
-    \item \textbf{A systematic empirical evaluation} across Context Triplets, CoCoLoFa, and Scheme Foils using two open-weight LLMs (Qwen3-8B and Llama-3.1-8B), including ablation studies and exact statistical significance tests demonstrating substantial reductions in false positive rates alongside stronger overall classification performance.
+\begin{enumerate}[leftmargin=*, itemsep=1pt, topsep=2pt]
+    \item \textbf{The VBC framework}, a modular pipeline pairing a confidence-gated DeBERTa scheme router with Waltonian critical-question verification and a symbolic decision rule.
+    \item \textbf{The Context Triplets benchmark}, a controlled dataset of 112 argument triplets (336 instances across 8 fallacy classes) isolating bare, supporting, and undermining contexts.
+    \item \textbf{A comprehensive empirical evaluation} across Context Triplets, CoCoLoFa, and Scheme Foils on two open-weight 8B LLMs (Qwen3-8B and Llama-3.1-8B), with ablations, literature comparisons, and exact statistical significance tests.
 \end{enumerate}
 
-The remainder of this paper is organized as follows. Section~\ref{sec:related} reviews related work on logical fallacy detection and argumentation schemes. Section~\ref{sec:method} formalizes the VBC framework and describes the construction of the Context Triplets dataset. Section~\ref{sec:experiments} details our experimental setup, presents a step-by-step walkthrough example, and reports results on both controlled and external benchmarks. Section~\ref{sec:discussion} discusses error analysis and broader implications, and Section~\ref{sec:conclusion} concludes with directions for future work.
+The remainder of the paper is organized as follows. Section~\ref{sec:related} reviews related work. Section~\ref{sec:method} formalizes VBC and Context Triplets. Section~\ref{sec:experiments} details our experimental setup, walks step-by-step through a concrete example, and presents our results. Section~\ref{sec:discussion} analyzes errors and validity, and Section~\ref{sec:conclusion} concludes with future work.
 
 \section{Related Work}
 \label{sec:related}
 
 \paragraph{Logical Fallacy Benchmarks and Detection.}
-Early computational benchmarks focused largely on isolated sentences without surrounding discourse. \citet{jin-etal-2022-logical} introduced LOGIC and LogicClimate and showed that structure-aware classifiers outperform general-purpose models, yet nearly all instances are fallacious, leaving valid-argument discrimination untested. Subsequent benchmarks broadened coverage and realism: MAFALDA \citep{helwe-etal-2024-mafalda} unified existing taxonomies and addressed annotator subjectivity via disjunctive labeling, while CoCoLoFa \citep{yeh-etal-2024-cocolofa} paired real news articles with 7,706 crowd-authored, LLM-assisted comments spanning eight fallacy types alongside non-fallacious controls. Despite incorporating article context, standard baselines (both fine-tuned encoders and single-step zero-shot or Chain-of-Thought LLM prompts) still predict fallacy labels directly from surface text in one pass, without explicitly checking whether the context justifies the speaker's inference.
+Early benchmarks focused largely on isolated sentences without surrounding discourse. \citet{jin-etal-2022-logical} introduced LOGIC and LogicClimate and showed that structure-aware classifiers outperform standard baselines, yet virtually all examples are fallacious, leaving valid-argument precision untested. Subsequent datasets broadened realism: MAFALDA \citep{helwe-etal-2024-mafalda} unified taxonomies and modeled subjectivity via disjunctive labels, while CoCoLoFa \citep{yeh-etal-2024-cocolofa} paired real news articles with 7,706 crowd-authored, LLM-assisted comments across eight fallacies plus valid controls. Still, both fine-tuned encoders and single-step LLM prompts predict fallacies in one pass without explicitly checking whether the context justifies the speaker's inference.
 
 \paragraph{Scheme Recognition Bias and Robustness.}
-Recent analyses reveal a structural flaw behind these false alarms. \citet{singh-etal-2026-fallacy} introduced \emph{Scheme Foils}, which are valid arguments matched to fallacy-associated reasoning patterns, and demonstrated that standard detectors primarily perform argumentation scheme recognition rather than fallacy detection, causing sharp false-positive spikes out-of-distribution (e.g., rising from 16.6\% to 58.9\% on CoCoLoFa-trained models). To mitigate such bias at training time, \citet{singh-2026-debiasing} proposed debiasing classifiers using counterfactually augmented contrastive pairs. Our work is complementary: rather than relying solely on counterfactual retraining, VBC enforces an inference-time verification step grounded in context, and our \emph{Context Triplets} benchmark holds the argument wording completely fixed while systematically flipping external context between bare, supporting, and undermining conditions.
+\citet{singh-etal-2026-fallacy} introduced \emph{Scheme Foils} (valid arguments matched to fallacy-associated schemes) and showed that standard detectors primarily learn scheme recognition rather than fallacy detection, causing sharp out-of-distribution false-positive spikes (e.g., 16.6\% to 58.9\% on CoCoLoFa-trained models). To address this at training time, \citet{singh-2026-debiasing} proposed debiasing encoders via counterfactually augmented contrastive pairs. Our work is complementary: VBC enforces inference-time contextual verification, while \emph{Context Triplets} keeps argument wording fixed and flips external context across bare, supporting, and undermining conditions.
 
-\paragraph{Prompting, Structured Reasoning, and Argumentation Schemes.}
-Several recent works augment LLM fallacy reasoning with structured prompts or intermediate representations. \citet{lei-huang-2024-boosting} build unsupervised Logical Structure Trees to model intra-argument connective hierarchies, while \citet{jeong-etal-2025-large} enrich inputs via prompt formulation with LLM-generated implicit counterarguments, explanations, and goals ranked by confidence. However, both methods operate primarily on internal cues rather than verifying external discourse context against defeasible validity criteria. Drawing on Walton's argumentation schemes \citep{walton2008argumentation}, \citet{calvo-figueras-agerri-2024-critical,calvo-figueras-agerri-2025-benchmarking} formulated Critical Questions Generation as a standalone diagnostic task, stopping short of fallacy classification. VBC bridges these threads by operationalizing scheme-specific critical questions directly inside a context-aware multi-class classifier, pairing a fine-tuned DeBERTa scheme router with LLM-based contextual verification.
+\paragraph{Prompting, Structure, and Argumentation Schemes.}
+Recent LLM methods inject intermediate structure into prompts: \citet{lei-huang-2024-boosting} build unsupervised Logical Structure Trees over intra-argument connectives, while \citet{jeong-etal-2025-large} enrich prompts with LLM-generated implicit counterarguments, explanations, and goals ranked by confidence. However, both operate primarily on internal cues rather than verifying external discourse context against defeasible criteria. Drawing on Walton's schemes \citep{walton2008argumentation}, \citet{calvo-figueras-agerri-2024-critical,calvo-figueras-agerri-2025-benchmarking} formulated Critical Questions Generation as a standalone diagnostic task. VBC bridges these lines of work by operationalizing scheme-specific critical questions directly inside a hybrid DeBERTa-and-LLM multi-class fallacy classifier.
 
 \section{Methodology}
 \label{sec:method}
 
-We now formalize the \textbf{Verify-Before-Classify (VBC)} framework and describe the construction of our controlled \textbf{Context Triplets} diagnostic benchmark.
-
 \subsection{Problem Formulation and Scheme Taxonomy}
 \label{sec:method-taxonomy}
 
-Each input instance is a pair $x = (a, c)$, where $a \in \Sigma^*$ denotes the target argument and $c \in \Sigma^* \cup \{\emptyset\}$ denotes optional accompanying context (e.g., a news article excerpt, parent comment, or scenario description). Given an active set of candidate fallacy classes $\mathcal{Y}_{\text{cand}}$ and the non-fallacious label $\text{Valid}$, the objective is to assign a label $\hat{y} \in \mathcal{Y}_{\text{cand}} \cup \{\text{Valid}\}$ (or, in fine-grained context-free evaluation, the abstention label $\text{Not Enough Context}$, abbreviated $\text{NEC}$). In our primary cross-benchmark evaluation, $|\mathcal{Y}_{\text{cand}}| = 8$, aligning with the eight CoCoLoFa fallacy classes.\footnote{Our complete taxonomy also covers \emph{False Cause}, \emph{Faulty Analogy}, and \emph{Ad Hominem} ($11$ classes total); we restrict the unified evaluation to the $8$ classes shared across CoCoLoFa, Scheme Foils, and the aligned Context Triplets subset.}
+Each input instance is a pair $x = (a, c)$, where $a \in \Sigma^*$ denotes the target argument and $c \in \Sigma^* \cup \{\emptyset\}$ denotes optional context (e.g., a news excerpt, parent comment, or scenario description). Given candidate fallacy classes $\mathcal{Y}_{\text{cand}}$ and the non-fallacious class $\text{Valid}$, the task is to assign $\hat{y} \in \mathcal{Y}_{\text{cand}} \cup \{\text{Valid}\}$ (or, in fine-grained context-free evaluation, $\text{Not Enough Context}$, abbreviated $\text{NEC}$). Our primary evaluation uses the $|\mathcal{Y}_{\text{cand}}| = 8$ CoCoLoFa fallacy classes.\footnote{Our complete taxonomy also includes \emph{False Cause}, \emph{Faulty Analogy}, and \emph{Ad Hominem} ($11$ classes total); we align on the $8$ classes shared across CoCoLoFa, Scheme Foils, and \texttt{triplets\_cocolofa8}.}
 
-Grounded in Walton's theory of defeasible argumentation \citep{walton2008argumentation}, we pair every fallacy class $y \in \mathcal{Y}_{\text{cand}}$ via a one-to-one bijection $\phi: \mathcal{P}_{\text{cand}} \to \mathcal{Y}_{\text{cand}}$ with a \emph{neutral argumentation scheme} $p \in \mathcal{P}_{\text{cand}}$ described without fallacy-bearing terminology (Table~\ref{tab:schemes}). Each scheme $p$ maps to an ordered pair of domain-agnostic critical questions $Q_p = (q_{p,1}, q_{p,2})$:
+Following \citet{walton2008argumentation}, a one-to-one bijection $\phi: \mathcal{P}_{\text{cand}} \to \mathcal{Y}_{\text{cand}}$ pairs every fallacy class with a neutral argumentation scheme $p \in \mathcal{P}_{\text{cand}}$ described without fallacy terminology (Table~\ref{tab:schemes}). Each scheme $p$ retrieves an ordered pair of domain-agnostic critical questions $Q_p = (q_{p,1}, q_{p,2})$:
 \begin{itemize}[leftmargin=*, itemsep=1pt, topsep=2pt]
     \item $q_{p,1}$ checks the \textbf{primary affirmative warrant} required for the inference to stand;
-    \item $q_{p,2}$ checks \textbf{secondary defeaters or disqualifiers} (e.g., conflicts of interest, unrepresentative samples, missing safeguards, or viable alternatives).
+    \item $q_{p,2}$ checks \textbf{secondary defeaters} (e.g., bias, unrepresentative samples, missing safeguards, or viable alternatives).
 \end{itemize}
-Although Walton's original catalogues list up to six questions per scheme, condensing overlapping criteria into two complementary checks (affirmative warrant plus defeater check) preserves normative coverage while enabling reliable single-call structured verification. Full scheme descriptions and verbatim critical questions are provided in Appendix~\ref{sec:appendix}.
+Condensing Walton's larger question catalogues into two complementary checks preserves normative coverage while keeping single-call JSON verification reliable (full verbatim bank in Appendix~\ref{sec:appendix}).
 
 \begin{table*}[t]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{5pt}
-\renewcommand{\arraystretch}{1.1}
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.02}
 \begin{tabularx}{\textwidth}{@{}ll>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
 \toprule
 \textbf{Fallacy Class} ($y = \phi(p)$) & \textbf{Neutral Scheme} ($p$) & \textbf{Primary Warrant ($q_{p,1}$)} & \textbf{Secondary Defeater ($q_{p,2}$)} \\
 \midrule
 Appeal to Authority & \texttt{authority\_citation} & Verified domain-relevant expertise & Free of bias; aligned with field evidence \\
 Appeal to Majority & \texttt{popular\_consensus} & Established, relevant majority view & Consistent with independent evidence \\
-False Dilemma & \texttt{disjunctive\_framing} & Options mutually exclusive \& exhaustive & Middle grounds or alternatives ruled out \\
-Hasty Generalization & \texttt{sample\_generalization} & Sufficiently large and broad sample & Representative; no selection bias \\
-Slippery Slope & \texttt{consequence\_chain} & Substantiated causal/precedential chain & Safeguards absent or insufficient \\
-Appeal to Nature & \texttt{naturalness\_appeal} & Independent functional or empirical merit & Harms and alternative merits weighed \\
-Appeal to Tradition & \texttt{tradition\_appeal} & Current practical or institutional warrant & Still effective; no superior option \\
-Appeal to Worse Problems & \texttt{relative\_privation} & Issues compete for same limited resources & Minor issue blocks urgent problem \\
+False Dilemma & \texttt{disjunctive\_framing} & Options exclusive and exhaustive & Middle grounds or alternatives ruled out \\
+Hasty Generalization & \texttt{sample\_generalization} & Sufficiently large, broad sample & Representative; free of selection bias \\
+Slippery Slope & \texttt{consequence\_chain} & Substantiated causal/precedent chain & Safeguards absent or insufficient \\
+Appeal to Nature & \texttt{naturalness\_appeal} & Independent functional/empirical merit & Harms and alternative merits weighed \\
+Appeal to Tradition & \texttt{tradition\_appeal} & Current practical/institutional warrant & Still effective; no superior option \\
+Appeal to Worse Problems & \texttt{relative\_privation} & Issues compete for same resources & Minor issue blocks urgent problem \\
 \bottomrule
 \end{tabularx}
-\caption{One-to-one mapping $\phi$ between neutral argumentation schemes and the eight evaluated fallacy classes, alongside the primary affirmative warrant ($q_{p,1}$) and secondary defeater ($q_{p,2}$) checked during VBC Stage~2.}
+\caption{One-to-one mapping $\phi$ between neutral argumentation schemes and the eight evaluated fallacy classes with Stage~2 checks.}
 \label{tab:schemes}
 \end{table*}
 
 \subsection{The Verify-Before-Classify (VBC) Architecture}
 \label{sec:method-vbc}
 
-Rather than predicting a fallacy directly from surface phrasing, VBC separates classification into two neural stages (context-blind scheme routing and context-grounded verification), followed by a deterministic symbolic decision rule.
+VBC separates fallacy classification into two neural stages (context-blind scheme routing and context-grounded verification) followed by a deterministic symbolic decision rule.
 
 \paragraph{Stage 1: Context-Blind Top-2 Scheme Routing.}
-Stage~1 receives \emph{only} the target argument $a$, preventing contextual evidence leakage into scheme detection and guaranteeing identical routing across counterfactual context variants. The router $f_{\text{route}}(a; \mathcal{P}_{\text{cand}})$ selects the top-2 distinct candidate schemes $S(a) = (p_1, p_2) \in \mathcal{P}_{\text{cand}}^2$. We study two instantiations:
+Stage~1 receives \emph{only} the argument $a$, preventing context leakage into scheme detection and guaranteeing identical routing across counterfactual contexts. The router $f_{\text{route}}(a; \mathcal{P}_{\text{cand}})$ outputs the top-2 distinct candidate schemes $S(a) = (p_1, p_2) \in \mathcal{P}_{\text{cand}}^2$. We compare two instantiations:
 \begin{enumerate}[leftmargin=*, itemsep=1pt, topsep=2pt]
-    \item \textbf{End-to-End LLM VBC (\texttt{VBC}):} An LLM reads the neutral scheme descriptions and selects $(p_1, p_2)$ used by the argument's author (requiring 2 LLM calls per item overall).
-    \item \textbf{Hybrid VBC (\texttt{Hybrid\_VBC}, our primary configuration):} A lightweight \texttt{DeBERTa-v3-base} encoder \citep{he2023debertav3} fine-tuned on argument text only from CoCoLoFa \texttt{train} ($N = 5{,}370$, 9-class softmax over $\mathcal{Y}_{\text{cand}} \cup \{\text{Valid}\}$) predicts $P(y \mid a)$. Ranking the eight fallacy probabilities yields $(p_1, p_2)$. To further save compute on clearly non-fallacious inputs, we introduce an encoder \textbf{confidence gate} $\tau \in [0, 1]$:
+    \item \textbf{End-to-End LLM (\texttt{VBC}):} An LLM reads the neutral scheme descriptions and selects $(p_1, p_2)$ used by the author (2 LLM calls/item total).
+    \item \textbf{Hybrid Router (\texttt{Hybrid\_VBC}, primary):} A \texttt{DeBERTa-v3-base} encoder \citep{he2023debertav3} fine-tuned strictly on argument text from CoCoLoFa \texttt{train} ($N=5{,}370$, 9-class softmax over $\mathcal{Y}_{\text{cand}} \cup \{\text{Valid}\}$) ranks the eight fallacy probabilities to emit $(p_1, p_2)$. To save compute on clearly non-fallacious inputs, an encoder \textbf{confidence gate} $\tau \in [0, 1]$ bypasses Stage~2 when $P(\text{Valid} \mid a)$ is high:
     \begin{equation}
     \label{eq:tau-gate}
     S_\tau(a) =
@@ -145,21 +143,21 @@ Stage~1 receives \emph{only} the target argument $a$, preventing contextual evid
     (p_1, p_2) & \text{otherwise.}
     \end{cases}
     \end{equation}
-    When $S_\tau(a) = \emptyset$, Stage~2 is skipped and the model outputs $\text{Valid}$.
+    When $S_\tau(a) = \emptyset$, VBC returns $\text{Valid}$ at zero LLM cost.
 \end{enumerate}
 
-\paragraph{Stage 2: Argument Reconstruction and Critical-Question Verification.}
-Given $(a, c)$ and candidate schemes $S_\tau(a) = (p_1, p_2)$, an LLM executes three structured operations within a single JSON call:
+\paragraph{Stage 2: Reconstruction and Critical-Question Verification.}
+Given $(a, c)$ and $S_\tau(a) = (p_1, p_2)$, a single structured JSON LLM call executes three sequential operations:
 \begin{enumerate}[leftmargin=*, itemsep=1pt, topsep=2pt]
-    \item \emph{Inference Reconstruction:} Extracts the author's own premise and conclusion, distinguishing claims asserted by the author from positions merely quoted, questioned, or criticized.
-    \item \emph{Scheme Instantiation Selection:} Chooses the single candidate $p^* \in \{p_1, p_2, \text{none}\}$ genuinely instantiated by the author's reconstructed premise-to-conclusion link, filtering out non-argumentative idioms (e.g., ``it is only natural to be suspicious'') and forced runner-up candidates.
-    \item \emph{Critical-Question Verification:} If $p^* \neq \text{none}$, evaluates only $Q_{p^*} = (q_{p^*,1}, q_{p^*,2})$ against $(a, c)$, assigning each question a discrete state $v_j \in \{-1, 0, +1\}$ corresponding to \texttt{Violated} ($-1$), \texttt{Not Mentioned} ($0$), or \texttt{Satisfied} ($+1$), accompanied by a brief textual justification.
+    \item \emph{Inference Reconstruction:} Extracts the author's own premise and conclusion, separating claims asserted by the author from views merely quoted, questioned, or criticized.
+    \item \emph{Scheme Instantiation Selection:} Chooses the single candidate $p^* \in \{p_1, p_2, \text{none}\}$ actually instantiated by that premise-to-conclusion link, filtering out idioms (e.g., ``it is only natural to be suspicious'') and forced runner-up guesses.
+    \item \emph{Critical-Question Verification:} If $p^* \neq \text{none}$, verifies $Q_{p^*} = (q_{p^*,1}, q_{p^*,2})$ against $(a, c)$, scoring each question as $v_j \in \{-1, 0, +1\}$ for \texttt{Violated} ($-1$), \texttt{Not Mentioned} ($0$), or \texttt{Satisfied} ($+1$) with brief evidence.
 \end{enumerate}
 
-The verification rules depend on a binary abstention flag $\alpha \in \{0, 1\}$, set to $1$ by default when no external context is provided ($c = \emptyset$) and $0$ otherwise. When $\alpha = 1$ (e.g., bare claims), \texttt{Violated} is used only if the argument $a$ clearly contradicts the condition on its own, while \texttt{Not Mentioned} lets the model abstain when outside facts are missing. When $\alpha = 0$, meaning context is supplied or the argument is evaluated as self-contained (supporting/undermining triplets, CoCoLoFa, and Scheme Foils), \texttt{Violated} follows Walton's \emph{burden-of-proof principle}: a condition fails either when $(a, c)$ contradicts it, or when the speaker relies on the scheme to draw a conclusion without providing concrete supporting evidence.
+The verification rules depend on a binary abstention flag $\alpha \in \{0, 1\}$, set to $1$ by default when external context is absent ($c = \emptyset$) and $0$ otherwise. When $\alpha = 1$ (bare claims), \texttt{Violated} is used only if $a$ clearly contradicts the condition on its own, while \texttt{Not Mentioned} lets the model abstain when outside facts are missing. When $\alpha = 0$ (supporting/undermining triplets, CoCoLoFa, and Scheme Foils), \texttt{Violated} follows Walton's \emph{burden-of-proof principle}: a check fails either when $(a, c)$ contradicts it or when the author draws a conclusion from the scheme without providing concrete supporting evidence.
 
 \paragraph{Stage 3: Deterministic Symbolic Decision Rule.}
-If $S_\tau(a) = \emptyset$ or $p^* = \text{none}$, VBC outputs $\hat{y}_{\text{fine}} = \text{Valid}$. Otherwise, given $p^* \in \mathcal{P}_{\text{cand}}$ and verification vector $(v_1, v_2) \in \{-1, 0, +1\}^2$, the fine-grained prediction is computed by the mutually exclusive and exhaustive rule:
+If $S_\tau(a) = \emptyset$ or $p^* = \text{none}$, VBC outputs $\hat{y}_{\text{fine}} = \text{Valid}$. Otherwise, for $(v_1, v_2) \in \{-1, 0, +1\}^2$, the mutually exclusive and exhaustive rule outputs:
 \begin{equation}
 \label{eq:decision}
 \hat{y}_{\text{fine}} =
@@ -170,24 +168,19 @@ If $S_\tau(a) = \emptyset$ or $p^* = \text{none}$, VBC outputs $\hat{y}_{\text{f
 \text{NEC} & \text{if } \alpha = 1 \land \min(v_1, v_2) = 0.
 \end{cases}
 \end{equation}
-The first branch flags any explicitly violated critical question; the second validates arguments whose primary warrant holds without a defeater; the third enforces the burden-of-proof fallback when context is available yet the primary warrant remains unsubstantiated (we log its trigger rate in Section~\ref{sec:discussion}); and the fourth abstains strictly on ungrounded bare claims ($\alpha = 1$), preventing $\text{NEC}$ from acting as an artificial escape hatch on context-bearing benchmarks. For standard multi-class evaluation against $\mathcal{Y}_{\text{cand}} \cup \{\text{Valid}\}$, a coarse projection $\pi(\hat{y}_{\text{fine}})$ maps both $\text{Valid}$ and $\text{NEC}$ to $\text{Valid}$, whereas triplet-level consistency explicitly rewards $\text{NEC}$ on bare claims.
-
-\paragraph{Originality Relative to Prior Work.}
-Unlike single-step classifiers, training-time counterfactual debiasing \citep{singh-2026-debiasing}, or prompt-enrichment methods that synthesize implicit cues internally \citep{jeong-etal-2025-large}, VBC decouples context-blind scheme routing from context-grounded Waltonian verification and maps structured verification outcomes to labels via an inspectable symbolic rule. Moreover, delegating Stage~1 to a gated DeBERTa router combines the high scheme recall of supervised encoders with the contextual judgment of LLMs at lower average LLM call volume than single-step prompting.
+The four branches flag explicit violations, validate warranted inferences, enforce the burden-of-proof fallback when $q_{p^*,1}$ is unsubstantiated under $\alpha=0$, and reserve $\text{NEC}$ strictly for ungrounded bare claims ($\alpha=1$). For standard evaluation against $\mathcal{Y}_{\text{cand}} \cup \{\text{Valid}\}$, a coarse projection maps both $\text{Valid}$ and $\text{NEC}$ to $\text{Valid}$, whereas strict triplet consistency requires $\text{NEC}$ on bare claims. Unlike training-time debiasing \citep{singh-2026-debiasing} or internal cue prompting \citep{jeong-etal-2025-large}, VBC pairs high-recall encoder routing with context-grounded Waltonian verification via an inspectable symbolic rule at lower average LLM call cost than single-step prompting.
 
 \subsection{The Context Triplets Diagnostic Benchmark}
 \label{sec:method-triplets}
 
-Standard fallacy datasets rarely isolate whether a model genuinely conditions its judgment on surrounding evidence rather than lexical cues in the argument itself. To measure context sensitivity directly, we construct \textbf{Context Triplets}, a counterfactual benchmark in which each triplet $t_i = (x_i^{\text{bare}}, x_i^{\text{supp}}, x_i^{\text{und}})$ pairs an \emph{identical} argument $a_i$ with three contextual conditions:
+Standard fallacy benchmarks rarely test whether models condition judgments on external evidence rather than lexical cues in the argument text. To measure context sensitivity directly, we construct \textbf{Context Triplets}, where each triplet $t_i = (x_i^{\text{bare}}, x_i^{\text{supp}}, x_i^{\text{und}})$ pairs an \emph{identical} argument $a_i$ with three conditions:
 \begin{itemize}[leftmargin=*, itemsep=1pt, topsep=2pt]
-    \item \textbf{Bare ($c_i = \emptyset$, $\alpha = 1$):} The argument in isolation, where validity cannot be determined without external facts (fine label: $\text{NEC}$; coarse label: $\text{Valid}$).
-    \item \textbf{Supporting ($c_i = c_i^{\text{supp}}$, $\alpha = 0$):} Stipulated scenario facts confirming that the underlying scheme's critical requirements hold (label: $\text{Valid}$).
-    \item \textbf{Undermining ($c_i = c_i^{\text{und}}$, $\alpha = 0$):} Stipulated scenario facts defeating a critical requirement of the scheme (label: exact fallacy $y_i^* \in \mathcal{Y}_{\text{cand}}$).
+    \item \textbf{Bare ($c_i = \emptyset$, $\alpha=1$):} Isolated argument without outside facts (fine label $\text{NEC}$; coarse $\text{Valid}$).
+    \item \textbf{Supporting ($c_i^{\text{supp}}$, $\alpha=0$):} Stipulated scenario facts confirming the scheme's critical warrant (label $\text{Valid}$).
+    \item \textbf{Undermining ($c_i^{\text{und}}$, $\alpha=0$):} Stipulated scenario facts defeating a critical requirement (label $y_i^* \in \mathcal{Y}_{\text{cand}}$).
 \end{itemize}
 
-The full benchmark contains 154 triplets (462 instances) across 11 fallacy classes and 52 domains. For unified 8-class evaluation alongside CoCoLoFa and Scheme Foils, we evaluate on the 8-class subset (\texttt{triplets\_cocolofa8}), comprising \textbf{112 triplets} (336 instances; 14 triplets per class across 45 domains), split into two subsets: \texttt{original\_v1} (32 triplets, 96 instances) created during initial prototyping, and \texttt{blind\_v2} (80 triplets, 240 instances) constructed under a strict anti-leakage protocol.
-
-Specifically, \texttt{blind\_v2} was authored in an isolated session with zero access to VBC's prompts, critical questions, or \texttt{original\_v1}. Each class mixes 7 monologues and 3 short dialogues across diverse everyday domains (e.g., fisheries, theater arts, municipal planning, clinical testing). To prevent models from exploiting stylistic or length shortcuts, supporting and undermining contexts adopt the same neutral documentary tone, embed decisive evidence between identical neutral framing sentences, and are closely length-matched (mean 57.3 vs.\ 58.6 words in \texttt{blind\_v2}, maximum pairwise gap $\le 11$ words; overall 8-class averages 32.7 words per argument and 50.6 vs.\ 51.2 words per supporting vs.\ undermining context).
+The full benchmark contains 154 triplets (462 items, 11 classes, 52 domains). Our aligned 8-class subset (\texttt{triplets\_cocolofa8}) comprises \textbf{112 triplets} (336 items, 14 per class across 45 domains), split into \texttt{original\_v1} (32 triplets) and \texttt{blind\_v2} (80 triplets, 240 items). To eliminate prompt leakage and stylistic shortcuts, \texttt{blind\_v2} was authored in an isolated session with zero access to VBC prompts, critical questions, or \texttt{original\_v1}. Each class mixes 7 monologues and 3 dialogues; supporting and undermining contexts share identical neutral framing sentences around the decisive facts and are tightly length-matched (mean 57.3 vs.\ 58.6 words in \texttt{blind\_v2}, max gap $\le 11$ words; overall 8-class averages 32.7 argument words and 50.6 vs.\ 51.2 context words).
 
 \section{Experiments and Results}
 \label{sec:experiments}
@@ -196,20 +189,51 @@ Specifically, \texttt{blind\_v2} was authored in an isolated session with zero a
 \label{sec:exp-setup}
 
 \paragraph{Benchmarks.}
-We evaluate all methods across three complementary datasets aligned on the eight CoCoLoFa fallacy classes:
+We evaluate all systems on three 8-class aligned benchmarks:
 \begin{itemize}[leftmargin=*, itemsep=1pt, topsep=2pt]
-    \item \textbf{Context Triplets (\texttt{triplets\_cocolofa8}, $N=336$):} 112 counterfactual triplets spanning 45 domains (32 \texttt{original\_v1} plus 80 blind-authored \texttt{blind\_v2}), each tested under Bare ($\alpha=1$), Supporting ($\alpha=0$), and Undermining ($\alpha=0$) conditions.
-    \item \textbf{CoCoLoFa Full Held-Out Test (\texttt{cocolofa\_full}, $N=798$):} The complete official test split of \citet{yeh-etal-2024-cocolofa}, containing 481 fallacious comments and 317 non-fallacious (\texttt{Valid}) comments paired with news article excerpts (truncated to 1,500 characters) and parent comments when available ($\alpha=0$).
-    \item \textbf{Scheme Foils (\texttt{scheme\_foils}, $N=655$):} All valid scheme-matched arguments from the CoCoLoFa task release of \citet{singh-etal-2026-fallacy}, retained unfiltered per official protocol with no external context ($\alpha=0$).
+    \item \textbf{Context Triplets (\texttt{triplets\_cocolofa8}, $N=336$):} 112 counterfactual triplets (32 \texttt{original\_v1} + 80 \texttt{blind\_v2}) across Bare ($\alpha=1$), Supporting ($\alpha=0$), and Undermining ($\alpha=0$).
+    \item \textbf{CoCoLoFa Full Held-Out Test (\texttt{cocolofa\_full}, $N=798$):} Official test split of \citet{yeh-etal-2024-cocolofa} (481 fallacies + 317 valid comments paired with up to 1,500-character news excerpts and parent comments, $\alpha=0$).
+    \item \textbf{Scheme Foils (\texttt{scheme\_foils}, $N=655$):} Unfiltered CoCoLoFa scheme-matched valid negatives from \citet{singh-etal-2026-fallacy} with no external context ($\alpha=0$).
 \end{itemize}
 
-\paragraph{Models and Training Configuration.}
-We test two open-weight 8B instruction-tuned LLMs served via vLLM with deterministic greedy decoding ($T=0.0$, maximum 1,024 output tokens): \textbf{Qwen3-8B} (\texttt{Qwen/Qwen3-8B-AWQ}, 4-bit AWQ with thinking mode disabled; \citealp{yang2025qwen3}) and \textbf{Llama-3.1-8B} (\texttt{Meta-Llama-3.1-8B-Instruct-AWQ-INT4}; \citealp{grattafiori2024llama3}). For Stage~1 routing in \texttt{Hybrid\_VBC}, we fine-tune \texttt{DeBERTa-v3-base} strictly on argument text from CoCoLoFa \texttt{train} ($N=5{,}370$, max length 256, 5 epochs, AdamW learning rate $2\times 10^{-5}$, weight decay 0.01, effective batch size 32, standard cross-entropy loss selected on \texttt{dev}, seed 42). On CoCoLoFa \texttt{dev} ($N=1{,}538$), this router reaches 87.4\% Top-1 and 94.4\% Top-2 scheme recall. The confidence gate $\tau = 0.90$ was selected strictly on a stratified development subset (\texttt{cocolofa\_dev\_sample}, $N=520$) before evaluating the locked test split; gating improved dev 8-class Macro-F1 from 68.2\% to 74.2\% and lowered dev valid FPR from 52.5\% to 12.0\% while cutting calls to 0.65 per item.
+\paragraph{Models and Training.}
+We run two open-weight 8B instruction-tuned LLMs via vLLM with deterministic greedy decoding ($T=0.0$, max 1,024 tokens): \textbf{Qwen3-8B} (\texttt{Qwen3-8B-AWQ}, thinking disabled; \citealp{yang2025qwen3}) and \textbf{Llama-3.1-8B} (\texttt{Meta-Llama-3.1-8B-Instruct-AWQ-INT4}; \citealp{grattafiori2024llama3}). For \texttt{Hybrid\_VBC}, \texttt{DeBERTa-v3-base} is fine-tuned on argument text only from CoCoLoFa \texttt{train} ($N=5{,}370$, max length 256, 5 epochs, AdamW $\text{lr}=2\times 10^{-5}$, batch size 32, cross-entropy selected on \texttt{dev}, seed 42), reaching 87.4\% Top-1 and 94.4\% Top-2 scheme recall on CoCoLoFa \texttt{dev} ($N=1{,}538$). The confidence gate $\tau = 0.90$ was selected strictly on a dev sample ($N=520$) before evaluating the locked test split (improving dev Macro-F1 from 68.2\% to 74.2\% and cutting dev valid FPR from 52.5\% to 12.0\% at 0.65 calls/item).
 
-\paragraph{Baselines and Metrics.}
-We compare six systems under identical prompts and decoding settings: \texttt{ZeroShot} (direct classification), \texttt{CoT} (step-by-step Chain-of-Thought prompting), \texttt{VBC\_Ablated} (LLM Stage~1 routing followed directly by classification without Stage~2 critical questions), \texttt{VBC} (end-to-end LLM Stage~1 and Stage~2), \texttt{Pure\_DeBERTa} (direct argmax from the argument-only DeBERTa classifier, 0 LLM calls), and \texttt{Hybrid\_VBC} (gated DeBERTa Stage~1 with $\tau=0.90$ plus LLM Stage~2).
+\paragraph{Systems and Metrics.}
+We compare \texttt{ZeroShot}, \texttt{CoT}, \texttt{VBC\_Ablated} (Stage~1 routing directly to classification, skipping Stage~2), end-to-end \texttt{VBC}, \texttt{Pure\_DeBERTa} (encoder argmax, 0 LLM calls), and \texttt{Hybrid\_VBC} ($\tau=0.90$). We report \textbf{FPR} on non-fallacious items, \textbf{Context Sensitivity Score (CSS)} (valid on supporting and exact target fallacy on undermining), \textbf{Strict Triplet Consistency ($C_{\text{trip}}$)} (exact fine labels across all three conditions), \textbf{8-Class Macro-F1}, and \textbf{Overall Accuracy}, with 95\% bootstrap CIs ($B=5{,}000$, seed 42) and exact two-sided McNemar tests.
 
-We report: (1) \textbf{False Positive Rate (FPR)}, the share of non-fallacious items misclassified as a fallacy; (2) \textbf{Context Sensitivity Score (CSS)}, the share of triplets classified as non-fallacious under supporting context and as the exact target fallacy under undermining context; (3) \textbf{Strict Triplet Consistency ($C_{\text{triplet}}$)}, the share of triplets receiving exact fine-grained labels across all three conditions (\texttt{NEC}, \texttt{Valid}, and target fallacy); (4) \textbf{8-Class Macro-F1} over the eight fallacy classes; and (5) \textbf{Overall Accuracy} across all nine coarse classes. We compute 95\% percentile bootstrap confidence intervals ($B=5{,}000$, seed 42) and exact two-sided paired McNemar tests.
+\subsection{Step-by-Step Walkthrough on a Single Example}
+\label{sec:exp-walkthrough}
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}Xll@{}}
+\toprule
+\textbf{Condition} & \textbf{Stage 2 Verification ($p^* = \texttt{tradition\_appeal}$)} & \textbf{Stage 3 (\texttt{Hybrid\_VBC})} & \textbf{All Baselines} \\
+\midrule
+\textbf{Bare} ($c = \emptyset$, $\alpha=1$) & $q_{10,1} = \texttt{Not Mentioned}$, $q_{10,2} = \texttt{Not Mentioned}$ (no external facts on effectiveness or alternatives). & \textbf{\texttt{NEC}} (coarse \texttt{Valid}) & Appeal to Tradition \\
+\textbf{Supporting} ($\alpha=0$) & $q_{10,1} = \texttt{Satisfied}$, $q_{10,2} = \texttt{Satisfied}$ (studies confirm wooden traps biodegrade and protect lobster breeding stocks). & \textbf{\texttt{Valid}} & Appeal to Tradition \\
+\textbf{Undermining} ($\alpha=0$) & $q_{10,1} = \texttt{Violated}$, $q_{10,2} = \texttt{Violated}$ (wooden traps splinter; coated traps prevent ghost fishing and halve injuries). & \textbf{Appeal to Tradition} & Appeal to Tradition \\
+\bottomrule
+\end{tabularx}
+\caption{End-to-end \texttt{Hybrid\_VBC} (Qwen3-8B) trace on blind triplet \texttt{t139} (\emph{Appeal to Tradition}, fisheries). Stage~1 DeBERTa routes all three conditions identically to $(\texttt{tradition\_appeal}, \texttt{naturalness\_appeal})$, while every baseline (\texttt{ZeroShot}, \texttt{CoT}, \texttt{VBC\_Ablated}, \texttt{Pure\_DeBERTa}) predicts \emph{Appeal to Tradition} across all three conditions.}
+\label{tab:walkthrough}
+\end{table*}
+
+To illustrate the end-to-end flow of VBC on a concrete instance, consider blind triplet \texttt{t139} (fisheries domain) from \texttt{blind\_v2}:
+\begin{quote}
+\small
+\textbf{Argument ($a$):} \emph{Bryn: The coastal council is debating whether to let commercial skippers replace hand-hauled wooden lobster traps with automated hydraulic steel pots. Taro: Local harvesters have fished wooden lath traps along these coves for over a century, so we should preserve that traditional gear rule.}
+\end{quote}
+Triggered by the surface phrase ``for over a century,'' all four baselines (\texttt{ZeroShot}, \texttt{CoT}, \texttt{VBC\_Ablated}, and \texttt{Pure\_DeBERTa}) label the argument as \emph{Appeal to Tradition} regardless of context. \texttt{Hybrid\_VBC} (Qwen3-8B) resolves the triplet cleanly in three steps (Table~\ref{tab:walkthrough}):
+\begin{enumerate}[leftmargin=*, itemsep=1pt, topsep=2pt]
+    \item \textbf{Stage 1 (Context-Blind):} Reading only $a$, DeBERTa emits the exact same top-2 schemes $(\texttt{tradition\_appeal}, \texttt{naturalness\_appeal})$ across all three conditions.
+    \item \textbf{Stage 2 (Reconstruction \& Verification):} Qwen3-8B reconstructs Taro's premise (\emph{``harvesters have fished wooden traps for over a century''}) and conclusion (\emph{``preserve that traditional gear rule''}), selects $p^* = \texttt{tradition\_appeal}$, and evaluates $q_{10,1}$ (current practical warrant) and $q_{10,2}$ (continued effectiveness without superior alternatives) against each context.
+    \item \textbf{Stage 3 (Symbolic Rule):} Equation~\ref{eq:decision} maps the verification states directly to \texttt{NEC} when bare, \texttt{Valid} under supporting ecological studies, and \emph{Appeal to Tradition} under undermining safety evidence, achieving a strict counterfactual flip.
+\end{enumerate}
 
 \subsection{Results on Context Triplets}
 \label{sec:exp-triplets}
@@ -218,7 +242,7 @@ We report: (1) \textbf{False Positive Rate (FPR)}, the share of non-fallacious i
 \centering
 \footnotesize
 \setlength{\tabcolsep}{5pt}
-\renewcommand{\arraystretch}{1.08}
+\renewcommand{\arraystretch}{1.02}
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
 \textbf{Model} & \textbf{Bare FPR} $\downarrow$ & \textbf{Bare NEC} $\uparrow$ & \textbf{Supp FPR} $\downarrow$ & \textbf{Valid FPR} $\downarrow$ & \textbf{CSS} $\uparrow$ & \textbf{$C_{\text{trip}}$} $\uparrow$ & \textbf{Und F1} $\uparrow$ & \textbf{Acc} $\uparrow$ \\
@@ -241,18 +265,13 @@ We report: (1) \textbf{False Positive Rate (FPR)}, the share of non-fallacious i
 \texttt{Hybrid\_VBC} & \textbf{0.0} & 87.5 & 8.9 & 4.5 & \textbf{54.5} & \textbf{53.6} & 64.6 & \textbf{83.3} \\
 \bottomrule
 \end{tabular}
-\caption{Performance (\%) on Context Triplets (\texttt{triplets\_cocolofa8}, $N=336$, 112 triplets). Valid FPR averages Bare and Supporting conditions; Und F1 is 8-class Macro-F1 on undermining items; best results per backbone are bolded.}
+\caption{Context Triplets (\texttt{triplets\_cocolofa8}, $N=336$, 112 triplets). Valid FPR averages Bare and Supporting; Und F1 is 8-class Macro-F1 on undermining items; best per backbone bolded.}
 \label{tab:triplets}
 \end{table*}
 
-Table~\ref{tab:triplets} shows that single-step baselines heavily over-flag valid arguments even when supporting context justifies the reasoning. While \texttt{CoT} reduces false alarms compared to \texttt{ZeroShot}, both struggle to flip predictions reliably across counterfactual contexts, and \texttt{Pure\_DeBERTa} is completely insensitive to context because it reads only the argument text.
+Table~\ref{tab:triplets} shows that single-step baselines heavily over-flag valid arguments even under supporting context, while \texttt{Pure\_DeBERTa} is completely insensitive to context (0.0\% CSS). By contrast, \texttt{Hybrid\_VBC} achieves the highest overall accuracy, context sensitivity (CSS), and strict triplet consistency ($C_{\text{trip}}$) on both backbones, reducing Valid FPR by 36 to 84 pp relative to \texttt{ZeroShot} and \texttt{CoT}. Crucially, these gains hold strictly on the anti-leakage \texttt{blind\_v2} subset ($N=240$, 80 triplets), where \texttt{Hybrid\_VBC} reaches 79.2\% (Qwen3-8B) and 81.2\% (Llama-3.1-8B) accuracy (50.0\% CSS on both), significantly outperforming all baselines on accuracy and valid non-FP rate (exact McNemar $p < 10^{-11}$; also beating end-to-end \texttt{VBC} on Qwen3-8B, $p = 1.43 \times 10^{-5}$).
 
-By contrast, \texttt{Hybrid\_VBC} yields substantial improvements on both backbones, achieving the highest overall accuracy, context sensitivity (CSS), and strict triplet consistency ($C_{\text{trip}}$), while cutting Valid FPR by 36 to 84 percentage points relative to \texttt{ZeroShot} and \texttt{CoT}. Crucially, these gains hold on the blind-authored \texttt{blind\_v2} subset ($N=240$, 80 triplets), where \texttt{Hybrid\_VBC} reaches 79.2\% accuracy on Qwen3-8B and 81.2\% on Llama-3.1-8B (50.0\% CSS on both), significantly outperforming all baselines on accuracy and valid non-FP rate (exact McNemar $p < 10^{-11}$; also beating end-to-end \texttt{VBC} on Qwen3-8B, $p = 1.43 \times 10^{-5}$).
-
-The \texttt{VBC\_Ablated} row isolates why Stage~2 matters: removing critical-question verification pushes Valid FPR above 96\% and collapses CSS to near zero on both models. Naming a candidate argumentation scheme in Stage~1 primes the LLM toward predicting the corresponding fallacy unless Stage~2 forces contextual verification.
-
-\paragraph{Illustrative Walkthrough.}
-To see this mechanism in action, consider blind triplet \texttt{t139} (fisheries domain), where a speaker defends keeping century-old wooden lobster traps rather than switching to steel pots. Triggered by the phrase ``for over a century,'' every baseline (\texttt{ZeroShot}, \texttt{CoT}, \texttt{VBC\_Ablated}, and \texttt{Pure\_DeBERTa}) labels all three conditions as \emph{Appeal to Tradition}. In \texttt{Hybrid\_VBC} (Qwen3-8B), Stage~1 routes all three identically to $(\texttt{tradition\_appeal}, \texttt{naturalness\_appeal})$. Stage~2 then selects \texttt{tradition\_appeal} and checks $q_{10,1}$ and $q_{10,2}$: both are \texttt{Not Mentioned} on the bare claim ($\rightarrow \texttt{NEC}$), both are \texttt{Satisfied} when supporting marine studies show biodegradable wooden traps prevent ghost fishing ($\rightarrow \texttt{Valid}$), and both are \texttt{Violated} when undermining studies show wooden traps splinter while safer coated traps outperform them ($\rightarrow$ \emph{Appeal to Tradition}).
+The \texttt{VBC\_Ablated} ablation isolates why Stage~2 is essential: removing critical-question verification pushes Valid FPR above 96\% and collapses CSS to near zero on both models. Naming a candidate argumentation scheme in Stage~1 primes the LLM toward predicting a fallacy unless Stage~2 forces contextual verification.
 
 \subsection{Results on CoCoLoFa and Scheme Foils}
 \label{sec:exp-external}
@@ -261,7 +280,7 @@ To see this mechanism in action, consider blind triplet \texttt{t139} (fisheries
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4.5pt}
-\renewcommand{\arraystretch}{1.08}
+\renewcommand{\arraystretch}{1.02}
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
 & \multicolumn{4}{c}{\textbf{CoCoLoFa Full Test ($N=798$)}} & \multicolumn{2}{c}{\textbf{Scheme Foils ($N=655$)}} & \multicolumn{2}{c}{\textbf{Cost (CoCoLoFa)}} \\
@@ -286,20 +305,15 @@ To see this mechanism in action, consider blind triplet \texttt{t139} (fisheries
 \texttt{Hybrid\_VBC} & 49.8 & \textbf{57.5} & \textbf{15.8} & 39.9 & \textbf{8.4} & -7.4 & \textbf{0.67} & 957 \\
 \bottomrule
 \end{tabular}
-\caption{Performance (\%) and inference cost on CoCoLoFa full held-out test ($N=798$: 481 fallacies, 317 valid) and Scheme Foils ($N=655$ valid items). $\Delta$FPR is Scheme Foils FPR minus native CoCoLoFa Valid FPR (percentage points). Best LLM-based results per backbone are bolded.}
+\caption{Results (\%) and cost on CoCoLoFa test ($N=798$) and Scheme Foils ($N=655$). $\Delta$FPR = Foil FPR minus native CoCoLoFa Valid FPR; best LLM-based scores per backbone bolded.}
 \label{tab:external}
 \end{table*}
 
-Table~\ref{tab:external} compares all models on external benchmarks and inference cost.
+\paragraph{CoCoLoFa and Efficiency.}
+In Table~\ref{tab:external}, \texttt{Hybrid\_VBC} significantly outperforms every LLM baseline (\texttt{ZeroShot}, \texttt{CoT}, \texttt{VBC\_Ablated}, and end-to-end \texttt{VBC}) on overall accuracy ($p < 10^{-8}$) and native Valid FPR ($p < 10^{-3}$) across both backbones. Delegating Stage~1 to DeBERTa recovers over 20 accuracy points over end-to-end \texttt{VBC} on noisy multi-sentence news comments. Meanwhile, the dev-tuned confidence gate ($\tau=0.90$) skips Stage~2 on roughly one-third of CoCoLoFa items (and a quarter of Scheme Foils), cutting LLM calls by two-thirds (0.67 calls/item) and total tokens by over half compared to end-to-end \texttt{VBC}, while remaining close to single-step \texttt{CoT}'s token budget.
 
-\paragraph{CoCoLoFa Held-Out Test.}
-On both LLM backbones, \texttt{Hybrid\_VBC} significantly outperforms all LLM baselines (\texttt{ZeroShot}, \texttt{CoT}, \texttt{VBC\_Ablated}, and end-to-end \texttt{VBC}) in overall accuracy and native Valid FPR (exact McNemar $p < 10^{-3}$ on valid non-FP rate and $p < 10^{-8}$ on accuracy). Delegating Stage~1 to DeBERTa proves critical on noisy, multi-sentence news comments: end-to-end LLM routing (\texttt{VBC}) frequently misidentifies candidate schemes, whereas hybrid routing recovers over 20 accuracy points on both backbones while sharply reducing false alarms.
-
-\paragraph{Scheme Foils and OOD Robustness.}
-Confirming \citet{singh-etal-2026-fallacy}, \texttt{Pure\_DeBERTa} dominates in-distribution on CoCoLoFa yet suffers a severe +50.6 pp false-positive surge on Scheme Foils. Pairing the same encoder with Stage~2 LLM verification in \texttt{Hybrid\_VBC} dramatically mitigates this failure on both backbones (exact McNemar $p < 10^{-19}$ vs.\ \texttt{Pure\_DeBERTa}). On Llama-3.1-8B, \texttt{Hybrid\_VBC} achieves the lowest Scheme Foils FPR of any evaluated system, far below \texttt{CoT} and \texttt{ZeroShot}. On Qwen3-8B, \texttt{Hybrid\_VBC} still cuts \texttt{Pure\_DeBERTa}'s foil errors by roughly a third, though \texttt{CoT} and \texttt{ZeroShot} achieve lower Foil FPR; we diagnose this backbone asymmetry in Section~\ref{sec:discussion}.
-
-\paragraph{Inference Efficiency.}
-With the dev-tuned confidence gate ($\tau=0.90$), \texttt{Hybrid\_VBC} skips Stage~2 on roughly one-third of CoCoLoFa items (and a quarter of Scheme Foils), cutting LLM calls by two-thirds and total tokens by over half compared to end-to-end \texttt{VBC}, while staying close to single-step \texttt{CoT} in total token budget.
+\paragraph{Scheme Foils.}
+Confirming \citet{singh-etal-2026-fallacy}, \texttt{Pure\_DeBERTa} leads in-distribution on CoCoLoFa yet suffers a severe +50.6 pp false-positive surge on Scheme Foils. Pairing the same encoder with Stage~2 verification in \texttt{Hybrid\_VBC} sharply curbs these out-of-distribution errors on both backbones ($p < 10^{-19}$ vs.\ \texttt{Pure\_DeBERTa}), reaching the lowest Foil FPR of any system on Llama-3.1-8B (8.4\%) and cutting encoder errors by a third on Qwen3-8B (though \texttt{CoT} and \texttt{ZeroShot} achieve lower Foil FPR on Qwen3-8B; see Section~\ref{sec:discussion}).
 
 \subsection{Comparison with Published Baselines}
 \label{sec:exp-literature}
@@ -308,7 +322,7 @@ With the dev-tuned confidence gate ($\tau=0.90$), \texttt{Hybrid\_VBC} skips Sta
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
-\renewcommand{\arraystretch}{1.08}
+\renewcommand{\arraystretch}{1.02}
 \begin{minipage}[t]{0.48\textwidth}
 \centering
 \begin{tabular}{@{}lrrr@{}}
@@ -356,13 +370,11 @@ Qwen3.6-27B (0-shot) & 32.5 & 33.0 & +0.5 \\
 \bottomrule
 \end{tabular}
 \end{minipage}
-\caption{Contextual comparison against published results on the identical CoCoLoFa test split ($N=798$; 317 valid) and Scheme Foils matched set ($N=655$). Published systems differ in underlying model weights and prompts; best LLM-based scores per panel are bolded.}
+\caption{Comparison against published baselines on identical CoCoLoFa ($N=798$) and Scheme Foils ($N=655$) test splits (different underlying weights and prompts; best LLM-based scores per panel bolded).}
 \label{tab:literature}
 \end{table*}
 
-While Tables~\ref{tab:triplets} and~\ref{tab:external} establish controlled comparisons under identical backbones, Table~\ref{tab:literature} positions our results directly against published numbers on the exact same test splits from \citet{yeh-etal-2024-cocolofa} and \citet{singh-etal-2026-fallacy}. Because \citet{yeh-etal-2024-cocolofa} evaluate multi-class classification only after removing all 317 valid comments, we compare on their full-split binary fallacy detection task (any fallacy vs.\ \texttt{Valid} over all 798 test comments).
-
-Two takeaways stand out. First, on CoCoLoFa binary detection (Table~\ref{tab:literature}a), our 8B \texttt{Hybrid\_VBC} (Qwen3-8B) surpasses every published LLM baseline in \citet{yeh-etal-2024-cocolofa}, including GPT-4o under zero-shot, few-shot, and CoT prompting as well as few-shot and CoT Llama-3-8B, while our \texttt{Pure\_DeBERTa} baseline matches and slightly exceeds their fine-tuned BERT and RoBERTa-NLI encoders. Second, on Scheme Foils (Table~\ref{tab:literature}b), \texttt{Pure\_DeBERTa} reproduces the same out-of-distribution collapse reported by \citet{singh-etal-2026-fallacy} for fine-tuned ModernBERT and RoBERTa. Adding Stage~2 verification reverses this vulnerability: \texttt{Hybrid\_VBC} (Qwen3-8B) lowers native valid FPR below all three larger zero-shot LLMs tested by \citet{singh-etal-2026-fallacy} while outperforming fine-tuned encoders and Haiku~4.5 on foils, and \texttt{Hybrid\_VBC} (Llama-3.1-8B) achieves substantially lower false-positive rates on both native valid comments and Scheme Foils than every published encoder and frontier LLM baseline.
+Table~\ref{tab:literature} positions our models against published results on the identical test splits (noting differences in underlying weights and prompts). Because \citet{yeh-etal-2024-cocolofa} evaluate 8-class classification only after removing all 317 valid comments, Panel~(a) aligns on their full-split binary fallacy detection task. On CoCoLoFa binary detection, our 8B \texttt{Hybrid\_VBC} (Qwen3-8B) surpasses every published LLM baseline including GPT-4o (zero-shot, few-shot, and CoT) and Llama-3-8B, while \texttt{Pure\_DeBERTa} slightly exceeds fine-tuned BERT and RoBERTa-NLI. On Scheme Foils (Panel~b), \texttt{Pure\_DeBERTa} mirrors the out-of-distribution collapse of ModernBERT and RoBERTa, whereas \texttt{Hybrid\_VBC} (Qwen3-8B) lowers native valid FPR below all three larger zero-shot LLMs and outperforms fine-tuned encoders and Haiku~4.5 on foils, and \texttt{Hybrid\_VBC} (Llama-3.1-8B) attains substantially lower native and foil FPR than every published model.
 
 \section{Discussion and Error Analysis}
 \label{sec:discussion}
@@ -370,37 +382,28 @@ Two takeaways stand out. First, on CoCoLoFa binary detection (Table~\ref{tab:lit
 \subsection{Addressing the Research Questions}
 \label{sec:disc-rqs}
 
-Our empirical findings directly answer RQ1 through RQ3. For \textbf{RQ1}, both single-step LLM prompts and fine-tuned encoders exhibit severe surface-shortcut bias: \texttt{ZeroShot} and \texttt{CoT} frequently flag valid arguments even when supporting context is provided, and \texttt{Pure\_DeBERTa} pairs strong in-distribution CoCoLoFa accuracy with complete insensitivity to context on Context Triplets and a +50.6 pp FPR surge on Scheme Foils.
-
-For \textbf{RQ2}, decoupling scheme identification from critical-question verification in \texttt{Hybrid\_VBC} yields consistent, statistically significant reductions in false positives and higher overall accuracy across Context Triplets and CoCoLoFa on both LLM families, while cutting \texttt{Pure\_DeBERTa}'s Scheme Foils errors substantially. For \textbf{RQ3}, the ablation (\texttt{VBC\_Ablated}) confirms that Stage~2 verification is indispensable, as scheme naming alone amplifies fallacy bias. Furthermore, delegating Stage~1 to a gated DeBERTa router outperforms end-to-end LLM routing by over 20 accuracy points on noisy CoCoLoFa comments while reducing LLM calls by two-thirds.
+Our experiments directly answer RQ1 through RQ3. For \textbf{RQ1}, single-step LLM prompts heavily over-flag valid arguments even under supporting context, while \texttt{Pure\_DeBERTa} is completely context-blind on triplets and jumps +50.6 pp in FPR on Scheme Foils. For \textbf{RQ2}, \texttt{Hybrid\_VBC} significantly reduces false positives on valid arguments and boosts accuracy across Context Triplets and CoCoLoFa while curbing \texttt{Pure\_DeBERTa}'s Scheme Foils errors on both backbones. For \textbf{RQ3}, \texttt{VBC\_Ablated} confirms that Stage~2 verification is indispensable, as scheme naming alone amplifies fallacy bias, and hybrid DeBERTa routing beats end-to-end LLM routing by over 20 accuracy points on CoCoLoFa at one-third the LLM calls.
 
 \subsection{Qualitative Error Analysis}
 \label{sec:disc-errors}
 
-Inspecting per-class performance and individual verification traces reveals three key behavioral patterns behind our results.
+\paragraph{Strictness vs.\ Recall Across Backbones.}
+Qwen3-8B and Llama-3.1-8B exhibit complementary verification profiles. Qwen3-8B acts as a strict verifier: it triggers the Stage~3 burden-of-proof fallback on zero CoCoLoFa or triplet items (2.1\% on Scheme Foils) and delivers strong CoCoLoFa Macro-F1 across most classes, but under $\alpha=0$ on context-free Scheme Foils it penalizes reasonable everyday arguments citing unnamed experts or trends without hard statistics (especially \emph{Slippery Slope} and \emph{Hasty Generalization} foils, e.g., flagging ``a lot of experts warn'' for missing sample-size details). Llama-3.1-8B is more permissive in Stage~2, suppressing Scheme Foils FPR to 8.4\% and Triplets Valid FPR to 4.5\%, but missing more genuine fallacies on CoCoLoFa and invoking the fallback on 11.9\% of items.
 
-\paragraph{Backbone Strictness vs.\ Recall Trade-Off.}
-Qwen3-8B and Llama-3.1-8B occupy opposite ends of a verification strictness spectrum. Qwen3-8B acts as a strict verifier: it triggers the Stage~3 burden-of-proof fallback on zero CoCoLoFa or triplet items (and only 2.1\% of Scheme Foils), delivering strong CoCoLoFa Macro-F1 across most classes. However, on context-free Scheme Foils ($\alpha = 0$), this strictness causes Qwen3-8B to penalize reasonable everyday arguments that reference unnamed experts or general trends without hard statistics (most visibly on \emph{Slippery Slope} and \emph{Hasty Generalization} foils, where it flags phrases like ``a lot of experts warn'' for lacking sample-size details). Llama-3.1-8B is far more permissive in Stage~2: it suppresses Scheme Foils FPR to 8.4\% (below 14\% on seven of the eight schemes) and reaches 4.5\% Valid FPR on Context Triplets, but misses more genuine fallacies on CoCoLoFa and relies more often on the Stage~3 fallback (11.9\% of CoCoLoFa items).
-
-\paragraph{Per-Class Bottlenecks on CoCoLoFa.}
-On Qwen3-8B, \texttt{Hybrid\_VBC} achieves 78\% to 85\% F1 on six of the eight CoCoLoFa classes, but drops sharply on \emph{Appeal to Authority} (34.3\%) and \emph{Hasty Generalization} (48.7\%). Trace inspection shows that Stage~1 usually identifies \texttt{authority\_citation} correctly, yet Stage~2's instantiation filter (Operation~2) often rejects it as \texttt{none} when commenters invoke authority indirectly through rhetorical questions (e.g., asking why prominent journalism leaders have not intervened). For \emph{Hasty Generalization}, even \texttt{Pure\_DeBERTa} reaches only 56.3\% F1, reflecting high inherent ambiguity in brief news comments.
-
-\paragraph{Rescuing Surface-Triggered Valid Arguments.}
-Qualitative traces confirm why \texttt{Hybrid\_VBC} curbs false positives. On native valid CoCoLoFa comments praising the historical value of preserving natural landmarks (\texttt{cocolofa\_5121}), \texttt{ZeroShot} and \texttt{CoT} trigger on ``natural'' (\emph{Appeal to Nature}) and \texttt{Pure\_DeBERTa} triggers on ``history'' (\emph{Appeal to Tradition}), whereas \texttt{Hybrid\_VBC} verifies the underlying warrant and outputs \texttt{Valid}. Likewise, on Scheme Foils citing regional political scientists on Central American politics (\texttt{sf\_cocolofa\_appeal\_to\_authority\_2}), \texttt{Pure\_DeBERTa} flags an \emph{Appeal to Authority}, while \texttt{Hybrid\_VBC} confirms domain-relevant expertise and rescues the argument as \texttt{Valid}.
+\paragraph{Per-Class Bottlenecks and Valid Rescues.}
+On Qwen3-8B, \texttt{Hybrid\_VBC} reaches 78\% to 85\% F1 on six CoCoLoFa classes, dropping mainly on \emph{Appeal to Authority} (34.3\%) and \emph{Hasty Generalization} (48.7\%). Trace inspection shows Stage~1 detects \texttt{authority\_citation} reliably, yet Operation~2 often rejects indirect rhetorical questions invoking authority as \texttt{none}, while \emph{Hasty Generalization} remains ambiguous even for \texttt{Pure\_DeBERTa} (56.3\% F1). Conversely, Stage~2 reliably rescues surface-triggered valid arguments: on native valid comment \texttt{cocolofa\_5121} (preserving natural landmarks), \texttt{ZeroShot}/\texttt{CoT} trigger on ``natural'' and \texttt{Pure\_DeBERTa} on ``history,'' whereas \texttt{Hybrid\_VBC} verifies the warrant and outputs \texttt{Valid}; similarly, on Scheme Foil \texttt{sf\_cocolofa\_appeal\_to\_authority\_2}, it confirms regional political scientists' expertise where \texttt{Pure\_DeBERTa} falsely flags \emph{Appeal to Authority}.
 
 \subsection{Validity of Conclusions}
 \label{sec:disc-validity}
 
-Four methodological controls support the validity of these conclusions: (1) strict train/dev/test isolation, with DeBERTa trained solely on CoCoLoFa \texttt{train}, the gate $\tau = 0.90$ chosen on \texttt{dev}, and \texttt{test} evaluated once; (2) blind construction of \texttt{blind\_v2} without access to VBC prompts or critical questions; (3) evaluation across two distinct open-weight model families backed by 5,000-resample bootstrap CIs and exact paired McNemar tests; and (4) greedy decoding ($T=0.0$) with deterministic response caching for reproducibility.
+Four methodological controls support our conclusions: (1) strict train/dev/test isolation (DeBERTa trained solely on \texttt{train}, $\tau=0.90$ chosen on \texttt{dev}, \texttt{test} run once); (2) blind authoring of \texttt{blind\_v2} with zero access to VBC prompts or critical questions; (3) evaluation across two distinct open-weight model families backed by 5,000-resample bootstrap CIs and exact paired McNemar tests; and (4) deterministic greedy decoding ($T=0.0$) with full response caching.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-We introduced \textbf{Verify-Before-Classify (VBC)}, a two-step framework that addresses surface-shortcut bias in logical fallacy detection by separating context-blind argumentation scheme routing from context-grounded critical-question verification. Combined with a fine-tuned, confidence-gated DeBERTa router (\texttt{Hybrid\_VBC}), our approach operationalizes Walton's defeasible argumentation schemes inside a multi-class classifier using an inspectable symbolic decision rule. To evaluate context sensitivity directly, we also contributed \textbf{Context Triplets}, a counterfactual benchmark pairing identical bare arguments with length-matched supporting and undermining contexts.
+We introduced \textbf{Verify-Before-Classify (VBC)}, a two-step framework that addresses surface-shortcut bias in logical fallacy detection by separating context-blind argumentation scheme routing from context-grounded Waltonian critical-question verification via a deterministic symbolic rule, alongside the counterfactual \textbf{Context Triplets} benchmark. Across Context Triplets, CoCoLoFa, and Scheme Foils on Qwen3-8B and Llama-3.1-8B, \texttt{Hybrid\_VBC} significantly lowers false-positive rates on valid arguments and outperforms single-step and end-to-end LLM baselines at just 0.67 LLM calls per item on CoCoLoFa, while sharply mitigating the out-of-distribution collapse of pure fine-tuned encoders.
 
-Across Context Triplets, CoCoLoFa, and Scheme Foils on two open-weight 8B LLM families (Qwen3-8B and Llama-3.1-8B), \texttt{Hybrid\_VBC} substantially lowers false positive rates on valid arguments and improves overall classification over zero-shot, Chain-of-Thought, and end-to-end LLM VBC baselines, while sharply curbing the out-of-distribution false-positive surge of a pure DeBERTa classifier at just 0.67 LLM calls per item on CoCoLoFa. Our ablation further demonstrates that critical-question verification, not scheme identification alone, drives these gains.
-
-Future work opens four concrete directions: (1) extending VBC to multi-label arguments that combine overlapping schemes or fallacies outside a fixed taxonomy; (2) calibrating Stage~2 verification strictness across LLM backbones (for example, by fine-tuning compact verifiers on critical-question judgments); (3) pairing VBC with retrieval modules for long-form debates where supporting or undermining evidence must first be located; and (4) conducting large-scale human annotation of intermediate critical-question answers to measure per-stage faithfulness directly.
+Future work opens four concrete directions: (1) extending VBC to multi-label arguments combining overlapping or out-of-taxonomy fallacies; (2) calibrating Stage~2 verification strictness across backbones (e.g., via compact fine-tuned verifiers); (3) integrating retrieval modules for long-form debates where relevant context must first be located; and (4) collecting large-scale human annotations on intermediate critical-question states to measure per-stage faithfulness directly.
 
 \section*{Limitations}
 
